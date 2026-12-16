@@ -245,6 +245,77 @@ class WatchPortal(unittest.TestCase):
             self.assertNotIn("watch", json.loads(raw))
         self.boot(inspect)
 
+    def test_browser_export_rechecks_access_and_never_downloads_watch(self):
+        import subprocess
+        row = self.prepare()
+        replies = {}
+
+        def inspect(request):
+            path = self.path(page="factors", snapshot_sha256=self.pin)
+            for op, suffix in (("read", ""), ("export", "&export=1")):
+                code, body = request(path + suffix)
+                allowed = phase == "normal" or (phase == "read_only" and op == "read")
+                self.assertEqual(code, 200 if allowed else 403)
+                replies[phase + "_" + op] = [code, json.loads(body)]
+
+        for phase in ("normal", "read_only", "revoked"):
+            if phase != "normal":
+                host.fixture_decision(self.state, row, "export" if phase == "read_only" else "read",
+                                      revoked=True)
+            self.boot(inspect)
+        web = Path(__file__).resolve().parents[1] / "apps/web"
+        script = "const replies=" + json.dumps(replies) + ";\n" + (web / "workspace.js").read_text()
+        script += r"""
+const assert=require('node:assert/strict');
+const nodes={};
+const $=k=>nodes[k]??={isConnected:true,replaceChildren(){this.innerHTML='';}};
+const history={replaceState(){}}, heading=()=>'', escapeHTML=String;
+let files=[], clicks=0;
+const document={createElement:()=>({click(){clicks++}})};
+URL.createObjectURL=blob=>{files.push(blob); return 'blob:fake';};
+const pause=()=>new Promise(done=>setImmediate(done));
+let phase, calls;
+const shown=replies.normal_read[1], expected=replies.normal_export[1];
+async function fetch(path,opts){
+  const q=new URL(path,'http://localhost').searchParams;
+  const op=q.has('export')?'export':'read';
+  calls.push(op);
+  assert.equal(q.get('snapshot_sha256'), shown.snapshot_sha256);
+  const [status,body]=replies[phase+'_'+op];
+  return {status,ok:status===200,json:async()=>structuredClone(body)};
+}
+(async()=>{
+  replies.leak_export=replies.normal_read;
+  replies.drift_export=[200,{...expected,items: [{label:'not displayed'}]}];
+  const seen={};
+  for(const mode of ['normal','read_only','revoked','leak','drift']){
+    calls=[]; phase='normal';
+    const {run_id,account_id}=shown.binding;
+    renderRun('factors','','',new URLSearchParams({run_id,account_id,snapshot_sha256:shown.snapshot_sha256}));
+    await pause();
+    const root=$('#run-result'), filters=$('#run-filter');
+    assert.ok(root.innerHTML.includes('研究观察榜'));
+    phase=mode;
+    const before=clicks;
+    filters.onsubmit({preventDefault(){},submitter:{value:'export'}});
+    await pause();
+    seen[mode]=[clicks-before,root.innerHTML.includes('研究观察榜'),filters.hidden,
+                Boolean($('#run-message').textContent),calls.join(',')];
+    if (filters.hidden) assert.equal(root.innerHTML,'');
+  }
+  console.error(JSON.stringify(seen));
+  assert.deepEqual(seen,{
+    normal:[1,true,false,false,'read,export,read'], read_only:[0,true,false,true,'read,export,read'],
+    revoked:[0,false,true,true,'read,export'], leak:[0,false,true,true,'read,export'], drift:[0,false,true,true,'read,export']
+  });
+  assert.equal(files.length,1);
+  assert.deepEqual(JSON.parse(await files[0].text()),expected);
+  assert.ok(!Object.hasOwn(expected,'watch'));
+})().catch(error=>{console.error(error);process.exitCode=1;});
+"""
+        run = subprocess.run(["node", "-"], input=script, text=True, capture_output=True, timeout=12)
+        self.assertEqual(run.returncode, 0, run.stderr[-1600:])
+
     def test_changed_export_does_not_hide_other_line(self):
         self.prepare()
         (self.folders["long"] / "equal_weight-全榜.json").write_bytes(b"{}")

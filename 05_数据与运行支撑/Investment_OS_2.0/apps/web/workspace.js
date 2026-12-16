@@ -483,7 +483,9 @@ async function requestRun(query, signal) {
   const result = await response.json();
   if (!response.ok) {
     const msg = runErrors[response.status] || '读取失败，请重试。';
-    throw new Error(msg + (result.last_verified_at ? ' 最后核验 ' + result.last_verified_at : ''));
+    const error = new Error(msg + (result.last_verified_at ? ' 最后核验 ' + result.last_verified_at : ''));
+    error.exportDenied = response.status === 403 && result.error === 'EXPORT_FORBIDDEN';
+    throw error;
   }
   if (result.binding.run_id !== query.get('run_id') || result.binding.account_id !== query.get('account_id')
       || !/^[a-f0-9]{64}$/.test(result.snapshot_sha256) || !result.read_only
@@ -513,6 +515,7 @@ function renderRun(page, title, description, params) {
     + '<div id="run-result" role="status"><p>输入两个编号后读取。切换板块时保留同一版本。</p></div>'
     + '<form class="run-select" id="run-filter" hidden><label>按' + selector + '筛选<input name="record_id"></label>'
     + '<button class="button">筛选或刷新</button><button class="button" value="export">导出所见记录</button></form>'
+    + (page === 'factors' ? '<p>导出仅含因子记录，不含研究观察榜。</p>' : '')
     + '<p id="run-message" role="alert"></p></section>';
   const form = $('#run-select'), filters = $('#run-filter'), root = $('#run-result'), note = $('#run-message');
   let active, visible;
@@ -523,7 +526,7 @@ function renderRun(page, title, description, params) {
     root.replaceChildren();
     note.textContent = '';
   }
-  async function load(query, exporting = false) {
+  async function load(query, exporting = false, notice = '') {
     active?.abort();
     active = new AbortController();
     const {signal} = active;
@@ -534,24 +537,30 @@ function renderRun(page, title, description, params) {
       const view = await requestRun(query, signal);
       if (!current()) return;
       if (exporting) {
-        if (!visible || JSON.stringify(view) !== visible.body) throw new Error(runErrors[409]);
+        if (!visible || Object.hasOwn(view, 'watch') || JSON.stringify(view) !== visible.body) throw new Error(runErrors[409]);
         const uri = URL.createObjectURL(new Blob([JSON.stringify(view,null,2)], {type:'application/json'}));
         const a = document.createElement('a');
         a.download = page + '-' + view.snapshot_sha256.slice(0,12) + '.json';
         a.href = uri; a.click(); setTimeout(() => URL.revokeObjectURL(uri), 1000);
+        if (visible.hasWatch) return load(visible.query);
       } else {
         query.set('snapshot_sha256',view.snapshot_sha256);
         const url = new URLSearchParams(query);
         url.delete('page'); url.delete('record_id'); url.delete('filters');
         history.replaceState(history.state, '', '?' + url + '#' + page);
         root.innerHTML = runRows(view);
-        visible = {query,body:JSON.stringify(view)};
+        // The watch is a read-only supplement, never part of an export.
+        const {watch, ...records} = view;
+        visible = {query, body:JSON.stringify(records), hasWatch:!!watch};
         filters.hidden = false;
       }
-      note.textContent = '';
+      note.textContent = notice;
     } catch (error) {
       if (!current()) return;
-      if (!exporting) reset();
+      if (exporting && error.exportDenied && visible) {
+        return load(visible.query, false, '没有导出权限。已重新核对阅读权限。');
+      }
+      reset();
       note.textContent = Object.values(runErrors).some(msg => error.message.startsWith(msg))
         ? error.message : '暂时无法核对记录，请重试。';
     }
