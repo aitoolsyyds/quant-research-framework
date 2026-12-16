@@ -216,6 +216,35 @@ class WatchPortal(unittest.TestCase):
             self.assertEqual(request(url, "HEAD"), (200, b""))
         self.boot(inspect)
 
+    def test_gap_counts_are_bounded_and_do_not_leak_exclusions(self):
+        reasons = {"A": "代码待核", "B": "输入晚到或无时间", "C": "同池比较缺项",
+                   "D": "<img>private", "E": "缺输入", "F": "代码待核"}
+        counts = watch._gap_counts(reasons)
+        self.assertEqual(counts, {"代码待核": 2, "输入晚到或无时间": 1, "同池比较缺项": 1,
+                                  "缺输入": 1, "其他排除": 1})
+        self.assertEqual(watch._gap_counts({}), {})
+        self.assertEqual(sum(counts.values()), len(reasons))
+
+    def test_watch_gap_counts_are_per_line_and_never_exported(self):
+        self.prepare()
+
+        def inspect(request):
+            path = self.path(page="factors", snapshot_sha256=self.pin)
+            status, payload = request(path)
+            self.assertEqual(status, 200)
+            lines = json.loads(payload)["watch"]
+            for line in ("long", "short"):
+                self.assertEqual(lines[line]["gaps"], {"缺输入": 1})
+                self.assertNotIn("MISSING", str(lines[line]))
+                for board in lines[line]["boards"]:
+                    self.assertNotIn("gaps", board)
+                    counts = board["coverage"]
+                    self.assertEqual(counts["eligible"] - counts["scored"], sum(lines[line]["gaps"].values()))
+            code, raw = request(path + "&export=1")
+            self.assertEqual(code, 200)
+            self.assertNotIn("watch", json.loads(raw))
+        self.boot(inspect)
+
     def test_changed_export_does_not_hide_other_line(self):
         self.prepare()
         (self.folders["long"] / "equal_weight-全榜.json").write_bytes(b"{}")

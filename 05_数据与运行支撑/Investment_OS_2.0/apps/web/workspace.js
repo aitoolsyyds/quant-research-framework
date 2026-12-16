@@ -406,6 +406,11 @@ function researchWatch(view) {
       return '<p><b>' + heading + '</b>　' + (line.status === 'missing'
         ? '本次运行未登记观察榜。' : '观察榜来源缺失或校验未通过，已隐藏名单。') + '</p>';
     }
+    const reasons = Object.entries(line.gaps || {});
+    const missing = reasons.reduce((sum, [, count]) => sum + count, 0);
+    const gaps = missing ? '<p>未评分 ' + missing + ' 只（'
+      + reasons.map(([label, count]) => escapeHTML(label) + ' ' + escapeHTML(count) + ' 只').join('，')
+      + '）。</p>' : '';
     const boards = line.boards.map(board => {
       const rows = board.rows.map(r => '<tr>' + [r.rank, r.ticker, r.security_id, r.score,
         r.reason, r.risk.natr14 ?? '缺失'].map(v => '<td>' + escapeHTML(v) + '</td>').join('') + '</tr>').join('');
@@ -418,7 +423,7 @@ function researchWatch(view) {
           + rows + '</tbody></table></div>') + '</details>';
     }).join('');
     return '<h3>' + heading + '</h3><p>截至 ' + escapeHTML(line.as_of) + '　来源版本 '
-      + escapeHTML(line.source_version) + '</p>' + boards;
+      + escapeHTML(line.source_version) + '</p>' + gaps + boards;
   }).join('');
   return '<section><h2>研究观察榜</h2><p>' + tag
     + '。每榜最多展示 20 只。方法尚未验证，不能用于下单。NATR14 只提示风险。</p>' + sections + '</section>';

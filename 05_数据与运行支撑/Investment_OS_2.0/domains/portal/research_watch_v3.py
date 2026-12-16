@@ -119,6 +119,15 @@ def _expected_exclusions(inputs, line, cut):
     return excluded
 
 
+def _gap_counts(excluded):
+    """Report only fixed categories once per pool. Never expose issuer IDs or free text."""
+    counts = {}
+    for reason in excluded.values():
+        label = reason if reason in ("代码待核", "输入晚到或无时间", "同池比较缺项", "缺输入") else "其他排除"
+        counts[label] = counts.get(label, 0) + 1
+    return counts
+
+
 def _validate_full(data, archive, inputs, excluded):
     _fields(archive, ("full", "excluded"))
     full, reasons = archive["full"], archive["excluded"]
@@ -183,7 +192,8 @@ def read_line(root, plan, *, line, cutoff):
         _require(path.resolve(strict=True) == path and os.path.samestat(st, end) and end.st_nlink == 1
                  and (end.st_size, end.st_mtime_ns, end.st_ctime_ns) ==
                  (st.st_size, st.st_mtime_ns, st.st_ctime_ns), "WATCH_CHANGED")
-    return dict(status="research_only", as_of=plan["as_of"], source_version=version, boards=boards)
+    return dict(status="research_only", as_of=plan["as_of"], source_version=version,
+                gaps=_gap_counts(excluded), boards=boards)
 
 
 def preview(raw, *, line, variant, as_of, source_version):
