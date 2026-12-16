@@ -1,9 +1,10 @@
-"""Read a single research snapshot. Read-only, with no ranking or execution.
+"""Read a single research snapshot. Verify the supplied ranks without publishing or executing.
 
 The caller supplies the approved calendar cut, version and board independently.
 The provider remains responsible for data provenance and score calculation.
 """
 import argparse
+from bisect import bisect_left, bisect_right
 import json
 import math
 import sys
@@ -135,6 +136,33 @@ def _gap_counts(excluded):
     return counts
 
 
+REASONS = {
+    "momentum_12_1": "动量百分位", "gross_profit_assets": "毛利／总资产百分位",
+    "equal_weight": "两项百分位等权", "roc10_trend": "ROC 追涨百分位",
+    "roc10_reversal": "ROC 反转百分位",
+}
+
+
+def _check_scores(variant, full, inputs):
+    """Check the frozen exporter against the admitted population, including ties."""
+    fields = SIGNALS["long" if variant in BOARDS["long"] else "short"]
+    if variant != "equal_weight":
+        fields = (fields[1] if variant == "gross_profit_assets" else fields[0],)
+    columns = {field: sorted(inputs[row["security_id"]][field] for row in full) for field in fields}
+    size = len(full)
+    for row in full:
+        source = inputs[row["security_id"]]
+        twice_rank = 0
+        for field, values in columns.items():
+            value = source[field]
+            # Twice the mean one-based rank across the tie interval.
+            total = bisect_left(values, value) + bisect_right(values, value) + 1
+            twice_rank += 2 * (size + 1) - total if variant == "roc10_reversal" else total
+        _require(row["score"] == 50 * twice_rank / (size * len(fields)), "WATCH_SCORE")
+        suffix = "，前20观察" if row["rank"] <= 20 else "，展示范围外"
+        _require(row["reason"] == REASONS[variant] + suffix, "WATCH_REASON")
+
+
 def _validate_full(data, archive, inputs, excluded):
     _fields(archive, ("full", "excluded"))
     full, reasons = archive["full"], archive["excluded"]
@@ -153,6 +181,7 @@ def _validate_full(data, archive, inputs, excluded):
                  and digest(row["risk"]["natr14"]) == digest(original.get("TALIB::NATR")), "WATCH_INPUT")
         previous = key
     _require(remaining == reasons.keys(), "WATCH_EXCLUSIONS")
+    _check_scores(data["variant"], full, inputs)
 
 
 def _qualification(root, binding, plan, inputs, excluded, seen, now):

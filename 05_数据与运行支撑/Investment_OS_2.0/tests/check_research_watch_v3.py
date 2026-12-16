@@ -148,7 +148,8 @@ def bundle(state, line, *, change=None, task="1"*64):
     folder.mkdir(parents=True)
     files = {}
     for name in watch.BOARDS[line]:
-        row = dict(security_id="A", ticker="TEST", rank=1, score=100, reason="<img>", risk=dict(natr14=1))
+        row = dict(security_id="A", ticker="TEST", rank=1, score=100, reason=watch.REASONS[name] + "，前20观察",
+                   risk=dict(natr14=1))
         packet = dict(scope, schema="research-watch-v3", method_status="unverified", status="research_only",
                       variant=name, coverage=dict(eligible=2, scored=1), rows=[row])
         full = dict(full=[dict(row)], excluded={"B": "缺输入"})
@@ -440,6 +441,48 @@ async function fetch(path,opts){
         item.symlink_to(target)
         with self.assertRaises((ValueError, OSError)):
             read()
+
+    def test_rehashed_score_and_archive_must_agree_with_input(self):
+        def wrong_score(packet, archive):
+            packet["rows"][0]["score"] = archive["full"][0]["score"] = 99
+        for line in ("long", "short"):
+            with self.subTest(line=line):
+                plan, _ = bundle(self.state, line, change=wrong_score)
+                with self.assertRaisesRegex(ValueError, "WATCH_SCORE"):
+                    watch.read_line(self.state, plan, line=line, cutoff="2025-01-02T22:00:00Z")
+
+    def test_rehashed_reason_cannot_name_a_different_method(self):
+        def wrong_reason(packet, archive):
+            text = "ROC 反转百分位，前20观察"
+            packet["rows"][0]["reason"] = archive["full"][0]["reason"] = text
+        plan, _ = bundle(self.state, "long", change=wrong_reason)
+        with self.assertRaisesRegex(ValueError, "WATCH_REASON"):
+            watch.read_line(self.state, plan, line="long", cutoff="2025-01-02T22:00:00Z")
+
+    def test_scores_include_ties_reversal_and_equal_weight_before_rounding(self):
+        inputs = {sid: dict(zip((*watch.SIGNALS["long"], *watch.SIGNALS["short"]), values))
+                  for sid, values in zip("ABC", [(1, 9, -1), (1, 5, -1), (3, 5, 2)])}
+        for variant, scores in {
+            "momentum_12_1": [50, 50, 100], "gross_profit_assets": [100, 50, 50],
+            "equal_weight": [75, 50, 75], "roc10_trend": [50, 50, 100],
+            "roc10_reversal": [250/3, 250/3, 100/3],
+        }.items():
+            rows = [dict(security_id=sid, rank=n, score=score, reason=watch.REASONS[variant] + "，前20观察")
+                    for n, (sid, score) in enumerate(zip("ABC", scores), 1)]
+            watch._check_scores(variant, rows, inputs)
+            rows[0]["score"] += 0.01
+            with self.assertRaisesRegex(ValueError, "WATCH_SCORE"):
+                watch._check_scores(variant, rows, inputs)
+
+    def test_hidden_tail_must_also_match_input(self):
+        inputs = {str(n): {"TALIB::ROC": -n} for n in range(1, 22)}
+        rows = [dict(security_id=str(n), rank=n, score=100 * (22 - n) / 21,
+                     reason="ROC 追涨百分位" + ("，前20观察" if n <= 20 else "，展示范围外"))
+                for n in range(1, 22)]
+        watch._check_scores("roc10_trend", rows, inputs)
+        rows[-1]["score"] = 0
+        with self.assertRaisesRegex(ValueError, "WATCH_SCORE"):
+            watch._check_scores("roc10_trend", rows, inputs)
 
     def test_self_consistent_manifest_with_false_top(self):
         def mismatch(packet, full):
