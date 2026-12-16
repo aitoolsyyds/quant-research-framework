@@ -85,6 +85,30 @@ class CrossModuleTests(unittest.TestCase):
             self.assertEqual(self.db.execute("SELECT count(*) FROM control_contracts").fetchone()[0], 4)
             self.assertNotIn("10.50", str(receipt))
 
+    def test_receipt_collision_preserves_caller_work_without_orphan_send(self):
+        packet = self.prepare()
+        self.db.execute("BEGIN IMMEDIATE")
+        contracts.install(self.db)
+        params = dict(self.ctx, expected_sha256=sha256(packet.encode()).hexdigest())
+
+        def deliver(dest, receipt_id):
+            return pipeline.record_handoff(self.db, packet, self.batches, receiver=dest,
+                                           transfer_id="to-" + dest, receipt_id=receipt_id, **params)
+
+        first = deliver("01", "shared")
+        with self.assertRaisesRegex(ValueError, "ID_CONTENT_CONFLICT"):
+            deliver("02", "shared")
+        self.assertTrue(self.db.in_transaction)
+        self.db.commit()
+        history = contracts.handle(self.db, "history", {"transfer_id": "to-02"}, now=NOW)
+        self.assertIsNone(history["sent"])
+        self.assertEqual(history["receipts"], [])
+        self.db.execute("BEGIN IMMEDIATE")
+        self.assertEqual(deliver("01", "shared"), first)
+        self.assertEqual(deliver("02", "fresh")["status"], "received")
+        self.db.rollback()
+        self.assertEqual(self.db.execute("SELECT count(*) FROM control_contracts").fetchone()[0], 2)
+
     def test_published_but_not_ingested(self):
         self.assertEqual(json.loads(self.prepare())["quality"]["covered_count"], 1)
         for row in (self.scope, self.dataset["records"][0]):

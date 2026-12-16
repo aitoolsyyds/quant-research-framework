@@ -115,9 +115,19 @@ def record_handoff(db, packet, batches, *, transfer_id, receipt_id, receiver, ex
     fields = {key: body[key] for key in contracts.COMMON | {"data"}}
     envelope = dict(fields, sender="05", receiver=receiver, object_type="DataSnapshot",
                     transfer_id=transfer_id, source_ref="sha256:" + expected_sha256)
-    sent = contracts.handle(db, "send", envelope, now=now)
-    return contracts.handle(db, "receive", dict(transfer_id=transfer_id, receipt_id=receipt_id,
-                            receiver=receiver, packet=sent["packet"]), now=now)
+    # A receipt conflict must not leave an unmatched send if the caller continues.
+    db.execute("SAVEPOINT snapshot_handoff")
+    try:
+        sent = contracts.handle(db, "send", envelope, now=now)
+        result = contracts.handle(db, "receive", dict(transfer_id=transfer_id, receipt_id=receipt_id,
+                                  receiver=receiver, packet=sent["packet"]), now=now)
+    except BaseException:
+        if db.in_transaction:
+            db.execute("ROLLBACK TO snapshot_handoff")
+            db.execute("RELEASE snapshot_handoff")
+        raise
+    db.execute("RELEASE snapshot_handoff")
+    return result
 
 
 def _current_decision(db, decision_id, event_id, now):
