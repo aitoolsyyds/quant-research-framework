@@ -133,7 +133,7 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def bundle(state, line, *, change=None):
+def bundle(state, line, *, change=None, task="1"*64):
     base = state / "因子历史库/研究与榜单/V3.0"
     pool = base / "输入" / (line + ".json")
     pool.parent.mkdir(parents=True, exist_ok=True)
@@ -143,7 +143,7 @@ def bundle(state, line, *, change=None):
               dict(security_id="B", ticker="MISSING", excluded="缺输入")]
     inputs[0].update({"JKP153:ret_12_1": 0.1, "JKP153:gp_at": 0.8} if line == "long" else {"TALIB::ROC": 2})
     pool.write_bytes(encode(dict(scope, expected_ids=["A", "B"], rows=inputs, purpose="research_only")))
-    fingerprint = dict(scope, task="1"*64, adapter="2"*64, input_sha256=sha(pool.read_bytes()), source=str(pool))
+    fingerprint = dict(scope, task=task, adapter="2"*64, input_sha256=sha(pool.read_bytes()), source=str(pool))
     folder = base / "观察" / line / cut[:10] / sha(encode(fingerprint))
     folder.mkdir(parents=True)
     files = {}
@@ -168,7 +168,65 @@ class WatchPortal(unittest.TestCase):
     boot = portal.PortalReadback.boot
     path = portal.PortalReadback.path
 
-    def prepare(self):
+    def qualify(self, line, binding):
+        management = self.state / '金融数据中心/00_执行管理'
+        folder = management / 'V3.1当期资格'
+        folder.mkdir(parents=True, exist_ok=True)
+        tasks = management / 'V3.1任务.json'
+        tasks.write_bytes(encode({"version": 31}))
+        receipt = management / (line + '-review.json')
+        receipt.write_bytes(encode({"sample": True}))
+        stamp = dict(grade="A", actual_at=binding["as_of"])
+        fields = ["JKP153:ret_12_1", "JKP153:gp_at"] if line == "long" else ["TALIB::ROC"]
+        proof = {k: binding[k] for k in ("line", "as_of", "source_version", "input_sha256")}
+        proof.update(scope="current", universe_complete=True, tasks=sha(tasks.read_bytes()),
+                     valid_until="2090-06-01T00:00:00Z" if line == "long" else "2090-06-02T00:00:00Z",
+                     evidence_sha256={str(receipt): sha(receipt.read_bytes())},
+                     records={"A": dict(ticker="TEST", reason=None, signals=dict.fromkeys(fields, stamp), risk=stamp),
+                              "B": dict(ticker="MISSING", reason="缺输入", signals={}, risk=None)})
+        path = folder / (line + ".json")
+        path.write_bytes(encode(proof))
+        return dict(proof=str(path), proof_sha256=sha(path.read_bytes()))
+
+    def test_qualification_expiry_is_per_line_including_during_read(self):
+        from datetime import UTC, datetime
+        from email.message import Message
+        from types import SimpleNamespace
+        from urllib.parse import urlsplit
+        from domains.portal import routes
+
+        self.prepare(qualified=True)
+        handler = SimpleNamespace(state_dir=self.state, headers=Message(),
+                                  server=SimpleNamespace(server_port=8080), send_json=lambda code, body: (code, body))
+        handler.headers["Host"] = "127.0.0.1:8080"
+        before = datetime(2090, 5, 31, 23, 59, 59, tzinfo=UTC)
+        expiry = datetime(2090, 6, 1, tzinfo=UTC)
+        for start, end in [(before, before), (before, expiry), (expiry, expiry)]:
+            with self.subTest(start=start, end=end), patch.object(routes, "datetime") as clock:
+                clock.now.side_effect = [start, start, end]
+                status, body = routes.get(handler, urlsplit(self.path(page="factors")))
+                self.assertEqual(status, 200)
+                self.assertNotIn("proof", json.dumps(body["watch"]))
+                self.assertEqual(len(body["watch"]["short"]["boards"]), 2)
+                if end == expiry:
+                    self.assertEqual(body["watch"]["long"], {"status": "invalid"})
+                else:
+                    self.assertEqual(len(body["watch"]["long"]["boards"]), 3)
+
+    def test_changed_qualification_receipt_hides_only_its_line(self):
+        self.prepare(qualified=True)
+        (self.state / "金融数据中心/00_执行管理/long-review.json").write_bytes(b"{}")
+
+        def inspect(request):
+            status, raw = request(self.path(page="factors"))
+            self.assertEqual(status, 200)
+            lines = json.loads(raw)["watch"]
+            self.assertEqual(lines["long"], {"status": "invalid"})
+            self.assertEqual(len(lines["short"]["boards"]), 2)
+
+        self.boot(inspect)
+
+    def prepare(self, *, qualified=False):
         import serve
         from test_portal_workspace import original, VERIFIED, PUBLISHED
         serve.main(["--initialize", "--state-dir", str(self.state)])
@@ -176,11 +234,19 @@ class WatchPortal(unittest.TestCase):
         self.pin = host.put(self.state, row)
         self.query = dict(run_id=row["run_id"], account_id=row["account_id"])
         refs = {k: host.fixture_decision(self.state, row, k) for k in ("read", "export")}
-        pins = {}
+        pins, proofs = {}, {}
+        task = "1"*64
+        if qualified:
+            frozen = self.state / "金融数据中心/00_执行管理/V3.0任务.json"
+            frozen.parent.mkdir(parents=True, exist_ok=True)
+            frozen.write_bytes(encode({"version": 30}))
+            task = sha(frozen.read_bytes())
         self.folders = {}
         for line in ("long", "short"):
-            binding, self.folders[line] = bundle(self.state, line)
+            binding, self.folders[line] = bundle(self.state, line, task=task)
             pins["portal.watch." + line] = host.put(self.state, binding)
+            if qualified:
+                proofs["portal.qualification." + line] = host.put(self.state, self.qualify(line, binding))
         access = dict(self.query, permissions=["read", "export"], snapshot_sha256=self.pin,
                       last_verified_at=VERIFIED, effective_at=PUBLISHED, expires_at="2099-01-01T12:00:00Z",
                       status="active", corrections=[], decision_refs=refs, watch=pins)
@@ -191,10 +257,35 @@ class WatchPortal(unittest.TestCase):
                         ledger=dict(ledger_id=row["ledger_id"], digest=row["ledger_snapshot_sha256"],
                                     event_upper_seq=row["event_upper_seq"]),
                         feedback_ids=[], exit_code=0, evidence_ref="isolated",
-                        inputs=dict(pins, ledger=row["source_ledger_sha256"]), environment={"test": "only"},
+                        inputs=dict(pins, ledger=row["source_ledger_sha256"], **proofs), environment={"test": "only"},
                         artifacts={"portal.snapshot": self.pin, "portal.access": host.put(self.state, access)})
         host.record(self.state, manifest)
         return row
+
+    def test_restricted_grade_does_not_enter_watch(self):
+        original = self.qualify
+
+        def restricted(line, binding):
+            pointer = original(line, binding)
+            if line == "short":
+                path = Path(pointer["proof"])
+                proof = json.loads(path.read_bytes())
+                proof["records"]["A"]["signals"]["TALIB::ROC"]["grade"] = "B"
+                path.write_bytes(encode(proof))
+                pointer["proof_sha256"] = sha(path.read_bytes())
+            return pointer
+
+        with patch.object(self, "qualify", side_effect=restricted):
+            self.prepare(qualified=True)
+
+        def inspect(request):
+            status, raw = request(self.path(page="factors"))
+            self.assertEqual(status, 200)
+            lines = json.loads(raw)["watch"]
+            self.assertEqual(lines["short"], {"status": "invalid"})
+            self.assertEqual(len(lines["long"]["boards"]), 3)
+
+        self.boot(inspect)
 
     def test_http_read_only_and_separate(self):
         self.prepare()

@@ -9,7 +9,7 @@ import math
 import sys
 import os
 import stat
-from hashlib import sha256
+from hashlib import file_digest, sha256
 from pathlib import Path
 from html import escape
 
@@ -89,16 +89,23 @@ def _load(path, root, pin, limit, identities):
     with os.fdopen(os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW), "rb") as stream:
         st = os.fstat(stream.fileno())
         _require(stat.S_ISREG(st.st_mode) and st.st_nlink == 1 and st.st_dev == root.stat().st_dev
-                 and 0 < st.st_size <= limit, "WATCH_FILE")
+                 and st.st_size > 0 and (limit is None or st.st_size <= limit), "WATCH_FILE")
+        if limit is None:
+            _require(file_digest(stream, "sha256").hexdigest() == pin, "WATCH_CHANGED")
+            identities[path] = st
+            return
         raw = stream.read(limit + 1)
         _require(len(raw) == st.st_size and sha256(raw).hexdigest() == pin, "WATCH_CHANGED")
         identities[path] = st
     return json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
 
 
+SIGNALS = {"long": ("JKP153:ret_12_1", "JKP153:gp_at"), "short": ("TALIB::ROC",)}
+
+
 def _expected_exclusions(inputs, line, cut):
     """Check eligibility against the pinned pool, independent of each published ranking."""
-    signals = ("JKP153:ret_12_1", "JKP153:gp_at") if line == "long" else ("TALIB::ROC",)
+    signals = SIGNALS[line]
     allowed = {"security_id", "ticker", "available_at", "excluded", "TALIB::NATR", *signals}
     excluded = {}
     for sid, row in inputs.items():
@@ -148,7 +155,62 @@ def _validate_full(data, archive, inputs, excluded):
     _require(remaining == reasons.keys(), "WATCH_EXCLUSIONS")
 
 
-def read_line(root, plan, *, line, cutoff):
+def _qualification(root, binding, plan, inputs, excluded, seen, now):
+    """Cross-check the independently pinned 07A proof, never a claim from the board."""
+    _fields(binding, ("proof", "proof_sha256"))
+    folder = root / "金融数据中心/00_执行管理"
+    path = Path(_text(binding["proof"]))
+    _require(path.is_relative_to(folder / "V3.1当期资格"), "WATCH_PROOF_PATH")
+    proof = _load(path, root, binding["proof_sha256"], 64 * 1024 * 1024, seen)
+    _fields(proof, ("line as_of source_version scope input_sha256 tasks universe_complete records "
+                    "valid_until evidence_sha256").split())
+    cut, expiry = _time(plan["as_of"]), _time(proof["valid_until"])
+    _require(cut <= _time(now) < expiry and proof["scope"] == "current"
+             and proof["universe_complete"] is True and inputs
+             and all(proof[k] == plan[k] for k in ("line", "as_of", "source_version", "input_sha256")),
+             "WATCH_PROOF_SCOPE")
+    # The V3.1 qualification and frozen V3.0 export use different task registries.
+    _load(folder / "V3.1任务.json", root, proof["tasks"], None, seen)
+    _load(folder / "V3.0任务.json", root, plan["task"], None, seen)
+    refs = proof["evidence_sha256"]
+    _require(type(refs) is dict and refs, "WATCH_EVIDENCE")
+    for name, pin in refs.items():
+        ref = Path(_text(name))
+        _require(ref.is_relative_to(folder) and ref != path, "WATCH_EVIDENCE")
+        _load(ref, root, pin, None, seen)
+
+    def actual(item):
+        _fields(item, ("grade", "actual_at"))
+        _require(item["grade"] == "A" and _time(item["actual_at"]) <= cut, "WATCH_GRADE")
+        return _time(item["actual_at"])
+
+    records = proof["records"]
+    _fields(records, inputs)
+    for sid, row in inputs.items():
+        evidence = records[sid]
+        _fields(evidence, ("ticker", "reason", "signals", "risk"))
+        _require(evidence["ticker"] == row["ticker"] and evidence["reason"] == row.get("excluded"),
+                 "WATCH_PROOF_RECORD")
+        if sid in excluded:
+            _require(row.get("excluded") == excluded[sid], "WATCH_PROOF_EXCLUSION")
+            continue
+        signals = evidence["signals"]
+        _fields(signals, SIGNALS[plan["line"]])
+        _require(max(actual(v) for v in signals.values()) == _time(row["available_at"]), "WATCH_CLOCK")
+        if row.get("TALIB::NATR") is not None:
+            actual(evidence["risk"])
+    return expiry
+
+
+def _verify_files(identities):
+    for path, st in identities.items():
+        end = path.lstat()
+        _require(path.resolve(strict=True) == path and os.path.samestat(st, end) and end.st_nlink == 1
+                 and (end.st_size, end.st_mtime_ns, end.st_ctime_ns) ==
+                 (st.st_size, st.st_mtime_ns, st.st_ctime_ns), "WATCH_CHANGED")
+
+
+def read_line(root, plan, *, line, cutoff, qualification=None, now=None, checks=None):
     """The host pins the input and reviewed manifest independently of the export."""
     _fields(plan, "task adapter input_sha256 source line as_of source_version manifest_sha256".split())
     _require(_text(line) in BOARDS and line == plan["line"], "WATCH_LINE")
@@ -170,6 +232,9 @@ def read_line(root, plan, *, line, cutoff):
     inputs = {_text(r["security_id"]): r for r in rows}
     _require(len(ids) == len(inputs) == len(rows) and set(ids) == inputs.keys(), "WATCH_UNIVERSE")
     excluded = _expected_exclusions(inputs, line, cut)
+    if qualification is not None:
+        _require(type(checks) is dict, "WATCH_RECHECK")
+        expiry = _qualification(root, qualification, plan, inputs, excluded, identities, now)
     fingerprint = dict(plan)
     manifest_pin = fingerprint.pop("manifest_sha256")
     tag = sha256(json.dumps(fingerprint, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
@@ -187,11 +252,12 @@ def read_line(root, plan, *, line, cutoff):
         _validate(packet, line=line, variant=name, as_of=plan["as_of"], source_version=version)
         _validate_full(packet, archive, inputs, excluded)
         boards.append(dict(title=label, rows=packet["rows"], status=packet["status"], coverage=packet["coverage"]))
-    for path, st in identities.items():
-        end = path.lstat()
-        _require(path.resolve(strict=True) == path and os.path.samestat(st, end) and end.st_nlink == 1
-                 and (end.st_size, end.st_mtime_ns, end.st_ctime_ns) ==
-                 (st.st_size, st.st_mtime_ns, st.st_ctime_ns), "WATCH_CHANGED")
+    _verify_files(identities)
+    if qualification is not None:
+        def recheck(at):
+            _verify_files(identities)
+            _require(_time(at) < expiry, "WATCH_EXPIRED")
+        checks[line] = recheck
     return dict(status="research_only", as_of=plan["as_of"], source_version=version,
                 gaps=_gap_counts(excluded), boards=boards)
 

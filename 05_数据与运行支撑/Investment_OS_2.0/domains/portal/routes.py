@@ -149,7 +149,7 @@ def _watch_expired(snapshot, result, now):
                    for row in result.get("items") or ()))
 
 
-def _research_boards(state, source, manifest):
+def _research_boards(state, source, manifest, now, checks):
     from .research_watch_v3 import BOARDS, read_line
 
     row, access, _, _ = source
@@ -168,8 +168,14 @@ def _research_boards(state, source, manifest):
             pin = approved[key]
             _check(pin == manifest["inputs"][key], "WATCH_BINDING")
             plan = _artifact(state, pin)
+            proof_key = "portal.qualification." + line
+            binding = None
+            if not sample or proof_key in manifest["inputs"]:
+                binding = _artifact(state, manifest["inputs"][proof_key])
+                _check(type(binding) is dict, "WATCH_PROOF")
             result[line] = read_line(state if sample else storage.guard.ROOT, plan,
-                                     line=line, cutoff=row["published_at"])
+                                     line=line, cutoff=row["published_at"], qualification=binding,
+                                     now=now, checks=checks)
         except (WorkspaceError, OSError, KeyError, TypeError, ValueError, RecursionError, OverflowError, RuntimeError):
             result[line] = {"status": "invalid"}
     return result
@@ -192,6 +198,7 @@ def get(handler, url):
         result = query(page, filters=q.get("filters"), record_id=q.get("record_id"))
         _check(q.get("snapshot_sha256", result["snapshot_sha256"]) == result["snapshot_sha256"],
                "SNAPSHOT_MISMATCH")
+        checks = {}
         if (page == "factors" and not exporting and "record_id" not in q and "filters" not in q
                 and "watch" in source[1] and result["status"] != "expired"):
             if _watch_expired(source[0], result, now):
@@ -199,15 +206,24 @@ def get(handler, url):
             else:
                 manifest = service.dispatch("contracts.get_run", {"run_id": run_id}, state=state)["manifest"]
                 _check(digest(manifest) == source[3], "RUN_BINDING_MISMATCH")
-                result["watch"] = _research_boards(state, source, manifest)
+                result["watch"] = _research_boards(state, source, manifest, now, checks)
         # Recheck the permission and the lifetime of the data after reading the boards.
         checked_at = datetime.now(UTC).isoformat()
         _, _, permissions, manifest = _read_run(state, run_id, account_id, checked_at)
         _check(manifest == source[3], "RUN_BINDING_MISMATCH")
         _check(not exporting or "export" in permissions, "EXPORT_FORBIDDEN", 403)
+        if checks:
+            checked_at = datetime.now(UTC).isoformat()
+            _check(_time(checked_at) < _time(source[1]["expires_at"]), "READ_FORBIDDEN", 403)
         if "watch" in result and _watch_expired(source[0], result, checked_at):
             result.pop("watch")
             result.update(status="expired", reason="VALIDITY_ENDED")
+        elif "watch" in result:
+            for line, recheck in checks.items():
+                try:
+                    recheck(checked_at)
+                except (OSError, ValueError, RuntimeError):
+                    result["watch"][line] = {"status": "invalid"}
         return handler.send_json(200, result)
     except WorkspaceError as error:
         return handler.send_json(error.status, dict(error=error.code, last_verified_at=error.last_verified_at))
