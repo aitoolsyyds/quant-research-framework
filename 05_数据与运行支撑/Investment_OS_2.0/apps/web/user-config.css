@@ -1,0 +1,20 @@
+.config-page .config-card { margin: 0 0 18px; }
+.config-page .card-head h2 { font-size: 16px; }
+.config-body { padding: 0 22px 20px; }
+.config-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; margin: 12px 0 18px; }
+.config-fields label { margin: 0; color: #40554b; font-size: 13px; }
+.config-fields input, .config-fields select, .config-fields textarea { margin-top: 6px; }
+.config-fields.tiger-key { grid-template-columns: minmax(0, 1fr); }
+.config-detail { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 18px; margin: 14px 0; }
+.config-detail dt { color: #43564b; font-size: 12px; }
+.config-detail dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+.config-scopes { flex-direction: row; flex-wrap: wrap; margin-bottom: 16px; }
+.config-scopes a { background: #fff; border: 1px solid var(--border); }
+.config-review { border-top: 1px solid var(--border); margin-top: 18px; padding-top: 12px; }
+.config-message { border: 1px solid #c5dbcd; border-radius: 6px; background: #edf5ef; padding: 12px; }
+.config-error { background: #fbeeea; border-color: #e5bcb2; color: #722828; }
+.config-page code { overflow-wrap: anywhere; }
+.config-page details { border-top: 1px solid var(--border); padding: 12px 0; }
+.config-page button:disabled { opacity: .55; cursor: default; }
+@media(max-width: 680px) { .config-detail { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media(max-width: 520px) { .config-fields, .config-detail { grid-template-columns: minmax(0, 1fr); } }
