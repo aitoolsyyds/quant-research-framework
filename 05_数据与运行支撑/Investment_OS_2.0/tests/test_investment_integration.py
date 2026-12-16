@@ -657,6 +657,41 @@ class MarketDeliveryTests(unittest.TestCase):
         self.assertFalse(earlier["market"]["comparison"]["usable"])
         self.assertEqual(self.review(request_id="ready")["trend"]["change"], "0.75")
 
+    def test_current_market_grant_denies_before_first_read(self):
+        for denial in (dict(revoked=True), dict(revoked=0), dict(eligible=False), dict(licensed=1),
+                       dict(licensed=False), dict(withdrawn_at=self.now), dict(revoked_at=self.start),
+                       dict(disposition="deny"), dict(status="withdrawn"), dict(unknown_limit=True),
+                       dict(valid_until=None), dict(valid_from="2026-03-10T00:00:00Z"),
+                       dict(valid_until="2026-03-09T20:21:00"), dict(valid_until=self.now)):
+            with self.subTest(denial=denial):
+                with self.assertRaises((PermissionError, ValueError)):
+                    self.review(resolve_scope=lambda *_: self.authority | denial)
+                self.assertEqual(self.reads, [])
+                self.assert_empty()
+
+    def test_market_grant_uses_read_clock_on_retry(self):
+        self.authority.update(licensed=True, status="active", revoked=False, valid_from=self.now,
+                              valid_until="2026-03-09T21:21:00+01:00")
+        first = self.review()
+        self.assertTrue(first["market"]["comparison"]["usable"])
+        self.reads.clear()
+        with self.assertRaises(PermissionError):
+            self.review(read_at="2026-03-09T20:21:00Z")
+        self.assertEqual(self.reads, [])
+        self.assertEqual(service.context.read_snapshot(self.db, "market", first["task"]["research_id"]),
+                         first["market"])
+
+    def test_market_grant_rechecked_before_reread_and_return(self):
+        for slot in (2, 3):
+            with self.subTest(slot=slot):
+                grants = [self.authority] * (slot - 1) + [dict(self.authority, revoked=True)]
+                self.reads.clear()
+                with self.assertRaises(PermissionError):
+                    self.review(resolve_scope=lambda *_: grants.pop(0))
+                self.assertFalse(grants)
+                self.assertEqual(len(self.reads), (slot - 1) * len(self.feeds))
+                self.assert_empty()
+
     def test_current_receiving_permission_checked_on_retry(self):
         first = self.review()
         self.feeds["ABC",self.days[0]]["licenses"]["terms"]["receivers"].remove("01")

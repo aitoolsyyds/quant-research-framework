@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 from domains.control import contracts
 from domains.control.tasks import _stamp
-from domains.data_support import pipeline
+from domains.data_support import pipeline, releases
 from domains.data_support.point_in_time import normalize_statement_amount
 from domains.data_support.sources import ReadScope
 from domains.data_support.universe import market_session
@@ -533,6 +533,17 @@ def _market_window(scope, assets, first, last, at, seen, resolve_day):
     return packet, trend, gaps, next(iter(sessions.values()))["close"]
 
 
+def _market_grant_active(scope, seen):
+    """Check the current read grant independently of the historical cutoff and packet licenses."""
+    required = {"scope_id", "purpose", "mode", "rule_version", "min_samples", "asset_ids", "calendars", "pins"}
+    optional = {"valid_from", "valid_until", "revoked", "revoked_at", "withdrawn_at",
+                "disposition", "status", "licensed", "eligible"}
+    return (type(scope) is dict and required <= scope.keys() <= required | optional
+            and releases._allows_read(scope)
+            and ("valid_from" not in scope or _stamp(scope["valid_from"]) <= seen)
+            and ("valid_until" not in scope or seen < _stamp(scope["valid_until"])))
+
+
 def review_market(inbox, *, request_id, question, subject, path, scope_id, related,
                   first_day, last_day, at, read_at, resolve_scope, resolve_day):
     """D09-13 -> S02-01/12/17. Read-only market inputs, caller-owned transaction.
@@ -556,7 +567,7 @@ def review_market(inbox, *, request_id, question, subject, path, scope_id, relat
 
             def grant():
                 scope = resolve_scope(scope_id, cutoff, seen)
-                if (not scope or scope["scope_id"] != scope_id
+                if (not _market_grant_active(scope, seen) or scope["scope_id"] != scope_id
                         or inbox.identify(subject, cutoff) != asset):
                     raise PermissionError("research scope or security changed")
                 return deepcopy(scope)
