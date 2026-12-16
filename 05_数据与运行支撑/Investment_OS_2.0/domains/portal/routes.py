@@ -140,6 +140,32 @@ def _parameters(raw):
         raise WorkspaceError("INVALID_QUERY", 400) from error
 
 
+def _research_boards(state, source, manifest):
+    from .research_watch_v3 import BOARDS, read_line
+
+    row, access, _, _ = source
+    approved = access["watch"]
+    _check("decision_refs" in access and type(approved) is dict, "READ_FORBIDDEN", 403)
+    _check(set(approved) <= {"portal.watch." + k for k in BOARDS}, "WATCH_BINDING")
+    sample = state != storage.STATE
+    _check(sample == (row["scope"] == "synthetic_only"), "WATCH_SCOPE")
+    result = {}
+    for line in BOARDS:
+        key = "portal.watch." + line
+        if key not in approved:
+            result[line] = {"status": "missing"}
+            continue
+        try:
+            pin = approved[key]
+            _check(pin == manifest["inputs"][key], "WATCH_BINDING")
+            plan = _artifact(state, pin)
+            result[line] = read_line(state if sample else storage.guard.ROOT, plan,
+                                     line=line, cutoff=row["published_at"])
+        except (WorkspaceError, OSError, KeyError, TypeError, ValueError, RecursionError, OverflowError, RuntimeError):
+            result[line] = {"status": "invalid"}
+    return result
+
+
 def get(handler, url):
     host = "127.0.0.1:" + str(handler.server.server_port)
     if handler.headers.get_all("Host") != [host] or handler.headers.get("Sec-Fetch-Site") not in (
@@ -157,6 +183,11 @@ def get(handler, url):
         result = query(page, filters=q.get("filters"), record_id=q.get("record_id"))
         _check(q.get("snapshot_sha256", result["snapshot_sha256"]) == result["snapshot_sha256"],
                "SNAPSHOT_MISMATCH")
+        if (page == "factors" and not exporting and "record_id" not in q and "filters" not in q
+                and "watch" in source[1] and result["status"] != "expired"):
+            manifest = service.dispatch("contracts.get_run", {"run_id": run_id}, state=state)["manifest"]
+            _check(digest(manifest) == source[3], "RUN_BINDING_MISMATCH")
+            result["watch"] = _research_boards(state, source, manifest)
         # An export can outlive its grant. Recheck the same manifest before sending any rows.
         _, _, permissions, manifest = _read_run(state, run_id, account_id, datetime.now(UTC).isoformat())
         _check(manifest == source[3], "RUN_BINDING_MISMATCH")

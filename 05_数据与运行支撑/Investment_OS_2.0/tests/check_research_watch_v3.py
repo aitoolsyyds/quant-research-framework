@@ -54,7 +54,6 @@ class Watch(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "WATCH_SIZE"):
             preview(over.decode("utf-8"), **expected)
 
-
     def test_separate_boards(self):
         for line, names in (("long", ["momentum_12_1", "gross_profit_assets", "equal_weight"]),
                             ("short", ["roc10_trend", "roc10_reversal"])):
@@ -115,6 +114,202 @@ class Watch(unittest.TestCase):
             self.assertRaisesRegex(ValueError, "MISSING|RECORD_REQUIRED", orders.manual_order, item,
                                    snapshot={}, as_of=packet["as_of"])
         self.assertEqual(packet, before)
+
+
+import hashlib
+from pathlib import Path
+from unittest.mock import patch
+
+import test_portal_routes as portal
+import test_acceptance_host as host
+from domains.portal import research_watch_v3 as watch
+
+
+def encode(obj):
+    return json.dumps(obj, ensure_ascii=False, allow_nan=False, sort_keys=True).encode()
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def bundle(state, line, *, change=None):
+    base = state / "因子历史库/研究与榜单/V3.0"
+    pool = base / "输入" / (line + ".json")
+    pool.parent.mkdir(parents=True, exist_ok=True)
+    cut = "2024-12-31T21:00:01Z"
+    scope = dict(line=line, source_version="sample", as_of=cut)
+    inputs = [dict(security_id="A", ticker="TEST", available_at=cut, **{"TALIB::NATR": 1}),
+              dict(security_id="B", ticker="MISSING", excluded="缺输入")]
+    inputs[0].update({"JKP153:ret_12_1": 0.1, "JKP153:gp_at": 0.8} if line == "long" else {"TALIB::ROC": 2})
+    pool.write_bytes(encode(dict(scope, expected_ids=["A", "B"], rows=inputs, purpose="research_only")))
+    fingerprint = dict(scope, task="1"*64, adapter="2"*64, input_sha256=sha(pool.read_bytes()), source=str(pool))
+    folder = base / "观察" / line / cut[:10] / sha(encode(fingerprint))
+    folder.mkdir(parents=True)
+    files = {}
+    for name in watch.BOARDS[line]:
+        row = dict(security_id="A", ticker="TEST", rank=1, score=100, reason="<img>", risk=dict(natr14=1))
+        packet = dict(scope, schema="research-watch-v3", method_status="unverified", status="research_only",
+                      variant=name, coverage=dict(eligible=2, scored=1), rows=[row])
+        full = dict(full=[dict(row)], excluded={"B": "缺输入"})
+        if change:
+            change(packet, full)
+        for suffix, value in ((".json", packet), ("-全榜.json", full)):
+            data = encode(value)
+            (folder / (name + suffix)).write_bytes(data)
+            files[name + suffix] = sha(data)
+    source = encode(dict(fingerprint, files=files))
+    (folder / "来源.json").write_bytes(source)
+    return dict(fingerprint, manifest_sha256=sha(source)), folder
+
+
+class WatchPortal(unittest.TestCase):
+    setUp = portal.PortalReadback.setUp
+    boot = portal.PortalReadback.boot
+    path = portal.PortalReadback.path
+
+    def prepare(self):
+        import serve
+        from test_portal_workspace import original, VERIFIED, PUBLISHED
+        serve.main(["--initialize", "--state-dir", str(self.state)])
+        row = original()
+        self.pin = host.put(self.state, row)
+        self.query = dict(run_id=row["run_id"], account_id=row["account_id"])
+        refs = {k: host.fixture_decision(self.state, row, k) for k in ("read", "export")}
+        pins = {}
+        self.folders = {}
+        for line in ("long", "short"):
+            binding, self.folders[line] = bundle(self.state, line)
+            pins["portal.watch." + line] = host.put(self.state, binding)
+        access = dict(self.query, permissions=["read", "export"], snapshot_sha256=self.pin,
+                      last_verified_at=VERIFIED, effective_at=PUBLISHED, expires_at="2099-01-01T12:00:00Z",
+                      status="active", corrections=[], decision_refs=refs, watch=pins)
+        manifest = dict(schema_version="1.0.0", run_id=row["run_id"], task_id="watch-test", as_of=VERIFIED,
+                        scope=row["scope"], component="Portal", source_ref="test", code_version="1.0",
+                        sample_window=[row["config"]["effective_at"], row["valuation_at_utc"]],
+                        command=["review"], config=dict(version=row["config_id"], digest=row["config_sha256"]),
+                        ledger=dict(ledger_id=row["ledger_id"], digest=row["ledger_snapshot_sha256"],
+                                    event_upper_seq=row["event_upper_seq"]),
+                        feedback_ids=[], exit_code=0, evidence_ref="isolated",
+                        inputs=dict(pins, ledger=row["source_ledger_sha256"]), environment={"test": "only"},
+                        artifacts={"portal.snapshot": self.pin, "portal.access": host.put(self.state, access)})
+        host.record(self.state, manifest)
+        return row
+
+    def test_http_read_only_and_separate(self):
+        self.prepare()
+        def inspect(request):
+            url = self.path(page="factors", snapshot_sha256=self.pin)
+            status, raw = request(url)
+            self.assertEqual(status, 200)
+            view = json.loads(raw)
+            self.assertIn("watch", view)
+            self.assertEqual([len(view["watch"][line]["boards"]) for line in ("long", "short")], [3, 2])
+            self.assertNotIn("input_sha256", str(view))
+            for extra in ("&export=1", "&record_id=score-1"):
+                code, payload = request(url + extra)
+                self.assertEqual(code, 200)
+                self.assertNotIn("watch", json.loads(payload))
+            self.assertNotIn("watch", json.loads(request(self.path(page="portfolio"))[1]))
+            self.assertEqual(request(url + "&line=long")[0], 400)
+            self.assertEqual(request(url, "POST")[0], 405)
+            self.assertEqual(request(url, "HEAD"), (200, b""))
+        self.boot(inspect)
+
+    def test_changed_export_does_not_hide_other_line(self):
+        self.prepare()
+        (self.folders["long"] / "equal_weight-全榜.json").write_bytes(b"{}")
+        def inspect(request):
+            status, raw = request(self.path(page="factors"))
+            self.assertEqual(status, 200)
+            result = json.loads(raw)
+            self.assertIn("watch", result)
+            self.assertEqual(result["watch"]["long"], {"status": "invalid"})
+            self.assertEqual(len(result["watch"]["short"]["boards"]), 2)
+        self.boot(inspect)
+
+    def test_untrusted_files_and_dates(self):
+        plan, folder = bundle(self.state, "long")
+        def read(**kwargs):
+            return watch.read_line(self.state, plan | kwargs, line="long", cutoff="2025-01-02T22:00:00Z")
+        self.assertEqual(len(read()["boards"]), 3)
+        for field in ("source_version", "input_sha256", "task", "adapter", "manifest_sha256", "line"):
+            with self.assertRaises(ValueError):
+                read(**{field: "0" * 64})
+        with self.assertRaises(ValueError):
+            read(as_of="2026-01-01T21:00:01Z")
+        pool = Path(plan["source"])
+        original = pool.read_bytes()
+        pool.write_bytes(original + b" ")
+        with self.assertRaises(ValueError):
+            read()
+        pool.write_bytes(original)
+        item = folder / "来源.json"
+        target = item.rename(self.state / "elsewhere")
+        item.symlink_to(target)
+        with self.assertRaises((ValueError, OSError)):
+            read()
+
+    def test_self_consistent_manifest_with_false_top(self):
+        def mismatch(packet, full):
+            full["full"][0]["score"] = 99
+        plan, _ = bundle(self.state, "short", change=mismatch)
+        with self.assertRaises(ValueError):
+            watch.read_line(self.state, plan, line="short", cutoff="2025-01-02T22:00:00Z")
+
+    def test_read_withdrawn_during_watch(self):
+        row = self.prepare()
+        from domains.portal import routes
+        from email.message import Message
+        from types import SimpleNamespace
+        from urllib.parse import urlsplit
+        handler = SimpleNamespace(state_dir=self.state, headers=Message(),
+                                  server=SimpleNamespace(server_port=8080), send_json=lambda code, body: (code, body))
+        handler.headers["Host"] = "127.0.0.1:8080"
+        original = watch.read_line
+        def withdraw(*args, **kwargs):
+            out = original(*args, **kwargs)
+            if kwargs["line"] == "long":
+                host.fixture_decision(self.state, row, "read", revoked=True)
+            return out
+        with patch.object(watch, "read_line", side_effect=withdraw):
+            code, payload = routes.get(handler, urlsplit(self.path(page="factors")))
+        self.assertEqual(code, 403)
+        self.assertNotIn("watch", payload)
+
+    def test_scored_pool_cannot_be_silently_reduced(self):
+        def drop(packet, full):
+            full["excluded"]["A"] = "无理由移除"
+            full["full"] = []
+            packet.update(status="insufficient", rows=[], coverage={"eligible": 2, "scored": 0})
+        plan, _ = bundle(self.state, "long", change=drop)
+        with self.assertRaises(ValueError):
+            watch.read_line(self.state, plan, line="long", cutoff=plan["as_of"])
+
+
+    def test_explicit_exclusions_must_have_no_signal_or_risk(self):
+        for line, signals in (("long", ("JKP153:ret_12_1", "JKP153:gp_at")), ("short", ("TALIB::ROC",))):
+            row = {"security_id": "A", "ticker": "TEST", "excluded": "无许可"}
+            for field in (*signals, "TALIB::NATR"):
+                with self.subTest(line=line, field=field):
+                    self.assertRaises(ValueError, watch._expected_exclusions, {"A": {**row, field: 0}}, line, None)
+                    self.assertEqual({"A": "无许可"},
+                                     watch._expected_exclusions({"A": {**row, field: None}}, line, None))
+
+    def test_input_rejects_future_labels(self):
+        plan, folder = bundle(self.state, "short")
+        src = Path(plan["source"])
+        pool = json.loads(src.read_bytes())
+        pool["rows"][0]["forward_return"] = 0.5
+        src.write_bytes(encode(pool))
+        plan.pop("manifest_sha256")
+        plan["input_sha256"] = sha(src.read_bytes())
+        target = folder.rename(folder.parent / sha(encode(plan)))
+        record = target / "来源.json"
+        record.write_bytes(encode(json.loads(record.read_bytes()) | plan))
+        plan["manifest_sha256"] = sha(record.read_bytes())
+        with self.assertRaises(ValueError):
+            watch.read_line(self.state, plan, line="short", cutoff=plan["as_of"])
 
 
 if __name__ == "__main__":

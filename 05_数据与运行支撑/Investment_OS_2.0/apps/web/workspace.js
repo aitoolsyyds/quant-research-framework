@@ -396,6 +396,34 @@ function runReason(reason) {
   return reason;
 }
 
+function researchWatch(view) {
+  if (view.page !== 'factors' || !view.watch) return '';
+  const tag = view.binding.scope === 'synthetic_only' ? '隔离样例' : '仅作研究观察';
+  const headings = {long:'长线月末', short:'短线每日'};
+  const sections = Object.entries(headings).map(([key, heading]) => {
+    const line = view.watch[key];
+    if (line.status !== 'research_only') {
+      return '<p><b>' + heading + '</b>　' + (line.status === 'missing'
+        ? '本次运行未登记观察榜。' : '观察榜来源缺失或校验未通过，已隐藏名单。') + '</p>';
+    }
+    const boards = line.boards.map(board => {
+      const rows = board.rows.map(r => '<tr>' + [r.rank, r.ticker, r.security_id, r.score,
+        r.reason, r.risk.natr14 ?? '缺失'].map(v => '<td>' + escapeHTML(v) + '</td>').join('') + '</tr>').join('');
+      const count = board.coverage;
+      return '<details class="run-record"><summary>' + escapeHTML(board.title) + '　已评分 '
+        + escapeHTML(count.scored) + ' / ' + escapeHTML(count.eligible) + '　展示 ' + board.rows.length + ' 只</summary>'
+        + (board.status === 'insufficient' ? '<p>资料不足，暂无名单。</p>'
+          : '<div class="table-wrap"><table><thead><tr><th>名次</th><th>代码</th><th>证券 ID</th>'
+          + '<th>百分位分</th><th>理由</th><th>风险 NATR14</th></tr></thead><tbody>'
+          + rows + '</tbody></table></div>') + '</details>';
+    }).join('');
+    return '<h3>' + heading + '</h3><p>截至 ' + escapeHTML(line.as_of) + '　来源版本 '
+      + escapeHTML(line.source_version) + '</p>' + boards;
+  }).join('');
+  return '<section><h2>研究观察榜</h2><p>' + tag
+    + '。每榜最多展示 20 只。方法尚未验证，不能用于下单。NATR14 只提示风险。</p>' + sections + '</section>';
+}
+
 function runRows(view) {
   const b = view.binding;
   const status = runStatuses[view.status];
@@ -438,7 +466,7 @@ function runRows(view) {
   return '<div class="run-status"><strong>' + status + '</strong><span>' + (view.items || []).length
     + ' 条</span></div>' + (gaps ? '<p>' + gaps + '</p>' : '')
     + '<dl>' + facts.map(([k,v]) => '<dt>' + k + '</dt><dd>' + escapeHTML(v) + '</dd>').join('') + '</dl>'
-    + (changes ? '<p>' + changes + '。当前仍显示所选原版。</p>' : '') + sync
+    + (changes ? '<p>' + changes + '。当前仍显示所选原版。</p>' : '') + sync + researchWatch(view)
     + '<details class="run-record"><summary>核对版本与来源</summary><dl>'
     + [['配置',b.config_id],['报告',b.report_id],['账本',b.ledger_id],['事件截止序号', b.event_upper_seq],
        ['来源',b.source_ref],['快照摘要',view.snapshot_sha256]].map(([k,v]) =>
