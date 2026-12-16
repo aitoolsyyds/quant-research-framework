@@ -405,7 +405,7 @@ def _receive(db, p, now):
 
 def _packet_index(db, scope):
     """Resolve both wire and envelope hashes, including sends predating inbox evidence."""
-    transfers = {}
+    transfers, bodies = {}, {}
     delivered, rejected = set(), set()
     endpoints = {}
     for row in db.execute("""SELECT * FROM control_contracts
@@ -414,14 +414,16 @@ def _packet_index(db, scope):
         if row["kind"] == "send":
             packet = record["packet"]
             _require(packet["digest"] == row["request_sha256"], "CHECKSUM_MISMATCH")
-            transfers[packet["digest"]] = transfers[digest(packet)] = row["identifier"]
+            wire = digest(packet)
+            transfers[packet["digest"]] = transfers[wire] = row["identifier"]
+            bodies.setdefault(digest(packet["data"]), set()).update((packet["digest"], wire))
         elif row["kind"] == "receive":
             # Only use hashes computed by the inbox, never a rejected sender's claimed checksum.
             target = delivered if record["status"] == "received" else rejected
             target.update((record["digest"], record["observed_sha256"]))
         elif record["scope"] == scope:
             endpoints[record["result"]["digest"]] = record["status"]
-    return transfers, rejected - delivered, endpoints
+    return transfers, bodies, delivered, rejected - delivered, endpoints
 
 
 def _check_source_scope(db, received, consumer):
@@ -429,7 +431,7 @@ def _check_source_scope(db, received, consumer):
     scope = consumer["scope"]
     if scope == "synthetic_only":
         return
-    transfers, rejected, endpoints = _packet_index(db, scope)
+    transfers, bodies, delivered, rejected, endpoints = _packet_index(db, scope)
     pending = [consumer]
     checked = set()
     while pending:
@@ -437,8 +439,14 @@ def _check_source_scope(db, received, consumer):
         inputs = set(manifest["inputs"].values())
         _require(manifest["scope"] == scope and not _is_pack_run(manifest)
                  and not any(_example_fields(manifest)), "SCOPE_MISMATCH")
-        for value in inputs - checked:
-            checked.add(value)
+        # Equal bodies can have different senders, runs or recipients.
+        for body in inputs & bodies.keys():
+            _require(not inputs.isdisjoint(bodies[body]), "INBOX_NOT_RECEIVED")
+        for value in inputs:
+            edge = (manifest["component"], value)
+            if edge in checked:
+                continue
+            checked.add(edge)
             _require(value not in rejected, "INBOX_NOT_RECEIVED")
             transfer = transfers.get(value)
             if transfer is None:
@@ -457,6 +465,9 @@ def _check_source_scope(db, received, consumer):
             run = _read(source)
             producer = run["manifest"]
             _require(producer["scope"] == scope, "SCOPE_MISMATCH")
+            # Both hash forms identify the same delivery to a specific component.
+            _require(envelope in delivered and packet["receiver"] == manifest["component"],
+                     "INBOX_NOT_RECEIVED")
             _require(run["status"] == "recorded", "RUN_MISMATCH")
             if packet["object_type"] == "RunRecord":
                 _require(packet["data"]["manifest_digest"] == run["digest"], "RUN_MISMATCH")

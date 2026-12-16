@@ -365,9 +365,9 @@ class Contracts(unittest.TestCase):
                 else:
                     self.assertEqual(self.call("record_endpoint", evidence)["status"], "accepted")
 
-    def real_score_endpoint(self, key, upstream_digest, *, status="accepted"):
+    def real_score_endpoint(self, key, upstream_digest, *, status="accepted", extra_inputs=None):
         payload = dict(score(), transfer_id=key, run_id=key)
-        self.call("record_run", dict(run_example(key), scope="real", inputs={"alias": upstream_digest},
+        self.call("record_run", dict(run_example(key), scope="real", inputs=dict(extra_inputs or {}, alias=upstream_digest),
                                      artifacts={"score": checksum(payload["data"])}))
         packet = self.call("send", payload)["packet"]
         receipt = self.call("receive", dict(transfer_id=key, receiver="03", receipt_id=key, packet=packet))
@@ -563,3 +563,51 @@ class Contracts(unittest.TestCase):
             self.call("pack", {})
             self.call("history", {"transfer_id": "t"})
         self.assertEqual(changes, self.db.total_changes)
+
+    def test_sent_only_input_needs_receipt_from_intended_component(self):
+        data = dict(snapshot_id="source", rule_version="r1", available_at=AS_OF,
+                    records_digest=checksum(["independent row"]))
+        self.call("record_run", dict(run_example("snapshot"), component="05", scope="real",
+                                     artifacts={"snapshot": checksum(data)}))
+        for receiver in ("02", "01"):
+            key = "snapshot-" + receiver
+            body = dict(score(), run_id="snapshot", sender="05", receiver=receiver,
+                        transfer_id=key, object_type="DataSnapshot", data=data)
+            packet = self.call("send", body)["packet"]
+            for i, alias in enumerate((packet["digest"], checksum(packet))):
+                with self.subTest(receiver=receiver, delivered=False, alias=i):
+                    self.assert_blocked_input(f"sent-{receiver}-{i}", alias)
+            receipt = self.call("receive", dict(transfer_id=key, receiver=receiver,
+                                                receipt_id=key, packet=packet))
+            self.assertEqual(receipt["status"], "received")
+            for i, alias in enumerate((packet["digest"], checksum(packet))):
+                with self.subTest(receiver=receiver, delivered=True, alias=i):
+                    if receiver != "02":
+                        self.assert_blocked_input(f"other-route-{i}", alias)
+                    else:
+                        evidence = self.real_score_endpoint(f"delivered-{i}", alias)
+                        self.assertEqual(self.call("record_endpoint", evidence)["status"], "accepted")
+
+    def test_same_body_is_not_proof_of_delivery(self):
+        data = dict(snapshot_id="shared", rule_version="r1", available_at=AS_OF,
+                    records_digest=checksum(["shared row"]))
+        self.call("record_run", dict(run_example("shared"), component="05", scope="real",
+                                     artifacts={"snapshot": checksum(data)}))
+        packets = {}
+        for receiver in ("01", "02"):
+            key = "transfer-" + receiver
+            body = dict(score(), run_id="shared", sender="05", receiver=receiver,
+                        transfer_id=key, object_type="DataSnapshot", data=data)
+            packets[receiver] = self.call("send", body)["packet"]
+        self.assertNotEqual(packets["01"]["digest"], packets["02"]["digest"])
+        for receiver in ("01", "02"):
+            packet = packets[receiver]
+            key = packet["transfer_id"]
+            delivery = dict(transfer_id=key, receiver=receiver, receipt_id=key, packet=packet)
+            self.assertEqual(self.call("receive", delivery)["status"], "received")
+            with self.subTest(receiver=receiver):
+                self.assert_blocked_input("payload-" + receiver, checksum(data))
+        wrong = dict(delivery, receipt_id="misdirected", receiver="01")
+        self.assertEqual(self.call("receive", wrong)["reason"], "ROUTE_MISMATCH")
+        evidence = self.real_score_endpoint("valid-input", packet["digest"], extra_inputs={"body": checksum(data)})
+        self.assertEqual(self.call("record_endpoint", evidence)["status"], "accepted")
