@@ -25,6 +25,26 @@ def view(packet, **overrides):
 
 
 class Watch(unittest.TestCase):
+    def test_watch_size_is_utf8_bytes_for_str_and_bytes(self):
+        from domains.portal.research_watch_v3 import LIMIT
+
+        expected = dict(line="long", variant="equal_weight", as_of="2025-01-31T21:00:00Z",
+                        source_version="fixture")
+        payload = json.dumps(fixture(), ensure_ascii=False).encode("utf-8")
+        self.assertLess(len(payload), LIMIT)
+        self.assertGreater(len(payload), len(payload.decode("utf-8")))
+        exact = payload + b" " * (LIMIT - len(payload))
+        self.assertEqual(len(exact), LIMIT)
+        preview(exact, **expected)
+        preview(exact.decode("utf-8"), **expected)
+        over = exact + b" "
+        self.assertEqual(len(over), LIMIT + 1)
+        with self.assertRaisesRegex(ValueError, "WATCH_SIZE"):
+            preview(over, **expected)
+        with self.assertRaisesRegex(ValueError, "WATCH_SIZE"):
+            preview(over.decode("utf-8"), **expected)
+
+
     def test_separate_boards(self):
         for line, names in (("long", ["momentum_12_1", "gross_profit_assets", "equal_weight"]),
                             ("short", ["roc10_trend", "roc10_reversal"])):

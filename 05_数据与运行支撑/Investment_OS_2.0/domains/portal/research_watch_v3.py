@@ -36,6 +36,8 @@ def _number(value):
 def preview(raw, *, line, variant, as_of, source_version):
     """Render plain research evidence as escaped HTML. Invalid input yields no board."""
     _require(type(raw) in (str, bytes) and len(raw) <= LIMIT, "WATCH_SIZE")
+    if type(raw) is str:
+        _require(len(raw.encode("utf-8")) <= LIMIT, "WATCH_SIZE")
     try:
         data = json.loads(raw.decode("utf-8") if isinstance(raw, bytes) else raw,
                           object_pairs_hook=_unique)
