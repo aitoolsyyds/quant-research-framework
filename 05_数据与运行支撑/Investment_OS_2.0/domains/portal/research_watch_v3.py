@@ -53,10 +53,10 @@ def preview(raw, *, line, variant, as_of, source_version):
     coverage, rows = data["coverage"], data["rows"]
     _fields(coverage, ("eligible", "scored"))
     eligible, scored = coverage["eligible"], coverage["scored"]
-    _require(type(eligible) is type(scored) is int and 0 <= scored <= eligible, "WATCH_COVERAGE")
+    _require(type(eligible) is type(scored) is int and 0 < eligible and 0 <= scored <= eligible, "WATCH_COVERAGE")
     _require(type(rows) is list and data["status"] in ("research_only", "insufficient"), "WATCH_STATUS")
     if data["status"] == "insufficient":
-        _require(not rows, "INSUFFICIENT_MUST_BE_EMPTY")
+        _require(scored == 0 and not rows, "INSUFFICIENT_MUST_BE_EMPTY")
     else:
         _require(0 < len(rows) == min(scored, 20), "WATCH_COUNT")
 

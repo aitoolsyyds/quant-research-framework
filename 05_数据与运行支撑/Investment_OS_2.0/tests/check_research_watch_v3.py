@@ -25,6 +25,16 @@ def view(packet, **overrides):
 
 
 class Watch(unittest.TestCase):
+    def test_scored_population_and_empty_universe_are_rejected(self):
+        scored = fixture()
+        scored["status"] = "insufficient"
+        scored["rows"] = []
+        self.assertRaises(ValueError, view, scored)
+        universe = fixture(0)
+        universe["status"] = "insufficient"
+        universe["coverage"] = dict(eligible=0, scored=0)
+        self.assertRaises(ValueError, view, universe)
+
     def test_watch_size_is_utf8_bytes_for_str_and_bytes(self):
         from domains.portal.research_watch_v3 import LIMIT
 
