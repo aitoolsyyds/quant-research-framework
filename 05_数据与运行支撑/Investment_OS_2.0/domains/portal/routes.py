@@ -140,6 +140,15 @@ def _parameters(raw):
         raise WorkspaceError("INVALID_QUERY", 400) from error
 
 
+def _watch_expired(snapshot, result, now):
+    # A missing factors page can mask an expired snapshot with a gap status.
+    cutoff = _time(now)
+    expiry = snapshot.get("expires_at")
+    return ((expiry is not None and _time(expiry) <= cutoff)
+            or any(row.get("valid_until") and _time(row["valid_until"]) <= cutoff
+                   for row in result.get("items") or ()))
+
+
 def _research_boards(state, source, manifest):
     from .research_watch_v3 import BOARDS, read_line
 
@@ -185,13 +194,20 @@ def get(handler, url):
                "SNAPSHOT_MISMATCH")
         if (page == "factors" and not exporting and "record_id" not in q and "filters" not in q
                 and "watch" in source[1] and result["status"] != "expired"):
-            manifest = service.dispatch("contracts.get_run", {"run_id": run_id}, state=state)["manifest"]
-            _check(digest(manifest) == source[3], "RUN_BINDING_MISMATCH")
-            result["watch"] = _research_boards(state, source, manifest)
-        # An export can outlive its grant. Recheck the same manifest before sending any rows.
-        _, _, permissions, manifest = _read_run(state, run_id, account_id, datetime.now(UTC).isoformat())
+            if _watch_expired(source[0], result, now):
+                result.update(status="expired", reason="VALIDITY_ENDED")
+            else:
+                manifest = service.dispatch("contracts.get_run", {"run_id": run_id}, state=state)["manifest"]
+                _check(digest(manifest) == source[3], "RUN_BINDING_MISMATCH")
+                result["watch"] = _research_boards(state, source, manifest)
+        # Recheck the permission and the lifetime of the data after reading the boards.
+        checked_at = datetime.now(UTC).isoformat()
+        _, _, permissions, manifest = _read_run(state, run_id, account_id, checked_at)
         _check(manifest == source[3], "RUN_BINDING_MISMATCH")
         _check(not exporting or "export" in permissions, "EXPORT_FORBIDDEN", 403)
+        if "watch" in result and _watch_expired(source[0], result, checked_at):
+            result.pop("watch")
+            result.update(status="expired", reason="VALIDITY_ENDED")
         return handler.send_json(200, result)
     except WorkspaceError as error:
         return handler.send_json(error.status, dict(error=error.code, last_verified_at=error.last_verified_at))

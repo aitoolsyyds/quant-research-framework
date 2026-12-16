@@ -257,6 +257,45 @@ class WatchPortal(unittest.TestCase):
         with self.assertRaises(ValueError):
             watch.read_line(self.state, plan, line="short", cutoff="2025-01-02T22:00:00Z")
 
+    def check_watch_expiration(self, missing, expired_at_start):
+        from datetime import UTC, datetime
+        from email.message import Message
+        from types import SimpleNamespace
+        from urllib.parse import urlsplit
+        import test_portal_workspace as workspace
+        from domains.portal import routes
+
+        snapshot = workspace.original()
+        snapshot["expires_at"] = "2090-06-01T00:00:00Z"
+        if missing:
+            snapshot["pages"].pop("factors")
+        with patch.object(workspace, "original", return_value=snapshot):
+            self.prepare()
+        handler = SimpleNamespace(state_dir=self.state, headers=Message(),
+                                  server=SimpleNamespace(server_port=8080), send_json=lambda code, body: (code, body))
+        handler.headers["Host"] = "127.0.0.1:8080"
+        before = datetime(2090, 5, 31, 23, 59, 59, tzinfo=UTC)
+        expiry = datetime(2090, 6, 1, tzinfo=UTC)
+        url = urlsplit(self.path(page="factors"))
+        with patch.object(routes, "datetime") as clock:
+            clock.now.return_value = before
+            code, valid = routes.get(handler, url)
+            self.assertEqual(code, 200)
+            self.assertEqual(set(valid["watch"]), {"long", "short"})
+            with patch.object(watch, "read_line", wraps=watch.read_line) as read:
+                clock.now.side_effect = [expiry if expired_at_start else before, expiry]
+                code, expired = routes.get(handler, url)
+                self.assertEqual(code, 200)
+                self.assertNotIn("watch", expired)
+                self.assertEqual(expired["status"], "expired")
+                self.assertEqual(read.call_count, 0 if expired_at_start else 2)
+
+    def test_missing_factors_do_not_mask_snapshot_expiry(self):
+        self.check_watch_expiration(missing=True, expired_at_start=True)
+
+    def test_watch_expires_before_response(self):
+        self.check_watch_expiration(missing=False, expired_at_start=False)
+
     def test_read_withdrawn_during_watch(self):
         row = self.prepare()
         from domains.portal import routes
