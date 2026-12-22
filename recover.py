@@ -107,6 +107,8 @@ if a.sample:
   print('verified sample',len(rows));raise SystemExit
 if not a.key or not a.git:raise SystemExit('full restore requires existing age identity and Git checkout')
 if subprocess.check_output(['git','-C',a.git,'rev-parse','HEAD:handoff'],text=True).strip()!='a4bd7fa313c4eb135270b666647731f98cf7e031':raise ValueError('checkout mismatch')
+import runpy
+skip=runpy.run_path(str(Path(__file__).with_name('workset.py')))['validate'](s)
 db=sqlite3.connect(safe(dest,'recovery.sqlite'))
 db.execute('drop table if exists wanted')
 db.execute('create table wanted(h text,p text unique,mode int,ts int)')
@@ -124,6 +126,7 @@ with gzip.open(verify('paths.jsonl.gz'),'rt') as fp:
       h=os.path.relpath(local/Path(h).relative_to(prefix),(dest/p).parent);break
     if os.path.isabs(h):raise ValueError("unbound absolute link "+p)
    links.append((p,h))
+  if p in skip:continue
   if p in recheck:
    x=recheck[p];h=x['stored'];k='f'
    if x['kind']=='filtered-vcs':p=x['evidence_path']
@@ -142,14 +145,14 @@ def apply(h,fp):
    with first.open('rb') as inp:materialize(f,inp,h)
   f.chmod(0o600|(m&0o100));os.utime(f,ns=(t,t))
  db.execute('delete from wanted where h=?',(h,))
-if len(links)!=190400 or db.execute("select count(*) from wanted").fetchone()[0]!=1121954:raise ValueError('incomplete path catalog')
+if len(links)!=190400 or db.execute("select count(*) from wanted").fetchone()[0]!=1079664:raise ValueError('incomplete path catalog')
 historical(json.loads(decrypt(verify('base/historic18.age'))))
 db.commit()
 evidence=safe(dest,'migration-evidence');evidence.mkdir(exist_ok=True)
-for n in files:
+for number,n in enumerate(files,1):
  if n=='base/historic18.age':continue
  if not (n.startswith(('base/','extra/','win')) and n.endswith(('.zip','.age'))):continue
- print('Restoring',n,flush=True);p=verify(n)
+ print('Restoring',number,'/',len(files),n,flush=True);p=verify(n)
  if n.endswith('.tar.zst.age'):
   with subprocess.Popen(['age','-d','-i',a.key,p],stdout=subprocess.PIPE) as dec,subprocess.Popen(['zstd','-dcq'],stdin=dec.stdout,stdout=subprocess.PIPE) as z:
    dec.stdout.close()
@@ -208,3 +211,5 @@ for n,v in links:
 if observed!=gaps:raise ValueError("unresolved aliases "+str(len(observed)))
 print("Relative links",len(links),"negative fixtures",len(gaps),"declared exceptions",meta["omitted"])
 safe(dest,'unresolved.jsonl').unlink(missing_ok=True)
+db.close()
+print('Required paths verified 1079664 including 10 sanitized/filtered; 42290 rebuildable caches excluded; test key withheld',flush=True)

@@ -1,6 +1,6 @@
 # Globenic 个人备份 · 业务暂停
 
-请 AI 从 [START_HERE.md](START_HERE.md) 开始恢复 20261222 r5。以下为继承的主分支历史说明。
+唯一当前入口 https://github.com/aitoolsyyds/quant-research-framework 。请 AI 从 [START_HERE.md](START_HERE.md) 开始恢复 20261222 r5。以下为继承的主分支历史说明。
 
 # 量化研究框架
 

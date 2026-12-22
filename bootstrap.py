@@ -1,6 +1,6 @@
 """Authenticated offline-first restore. Never imports project modules."""
 from pathlib import Path
-import argparse,sys,os,shutil,hashlib,json,tempfile,subprocess,zipfile,io,tarfile,platform
+import runpy,fcntl,threading,argparse,sys,os,shutil,hashlib,json,tempfile,subprocess,zipfile,io,tarfile,platform
 from concurrent.futures import ThreadPoolExecutor
 def need(ok,msg):
  if not ok:raise RuntimeError(msg)
@@ -24,6 +24,10 @@ if root.exists():need(marker.is_file() and not marker.is_symlink() and json.load
 else:
  root.mkdir(parents=True,mode=0o700)
  marker.write_text('{"id":"Globenic-20261222-r5","state":"paused"}')
+lock=os.open(root/'.restore.lock',os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600)
+try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+except BlockingIOError:raise SystemExit('Another restore holds this target. Wait before retrying.')
+work=runpy.run_path(str(repo/'workset.py'))
 need(get('git','-C',repo,'rev-parse','HEAD:handoff').strip()==b'a4bd7fa313c4eb135270b666647731f98cf7e031','wrong code tree')
 need(digest(repo/'handoff/SHA256SUMS')=='b8004b2a6810b9c6f19a42a2a6a64f5cf8648b7a588fcea80afd366f38764ae0','wrong code manifest')
 log('1/5 Checking code and installing pinned dependencies')
@@ -56,10 +60,16 @@ if not win:
  log('Independent Drive login. Use the invited identity only. No credentials from Windows are imported.')
 if not win and remote not in get(*rc,'listremotes').decode().splitlines():
  log('Sign in to Drive as the invited personal account. Use the login link printed by rclone on this machine.')
- try:run(*rc,'config','create',remote[:-1],'drive','scope','drive.readonly','config_auth_no_browser','true','--no-output')
+ try:
+  with tempfile.TemporaryDirectory(dir=auth) as td:
+   fresh=Path(td)/'readonly.conf'
+   run(*rc[:-1],str(fresh),'config','create',remote[:-1],'drive','scope','drive.readonly','config_auth_no_browser','true','--no-output')
+   need(fresh.is_file() and fresh.stat().st_size>0,'missing native OAuth configuration')
+   fresh.chmod(0o600)
+   os.link(fresh,auth/'readonly.conf')
  except subprocess.CalledProcessError:
   raise SystemExit('Native Drive OAuth failed. For Google 403 rate_limit_exceeded stop and wait for public client quota or use a locally authorized installed client. No account fallback. Never send tokens.')
-s=root/'snapshot';s.mkdir(exist_ok=True)
+s=root/'snapshot';need(s.resolve()==s,'unsafe cache');s.mkdir(exist_ok=True)
 def download(fid,p,h=None):
  need(p.resolve()==p,'unsafe path')
  if h and p.is_file() and digest(p)==h:return
@@ -70,6 +80,11 @@ def download(fid,p,h=None):
  run(*rc,'backend','copyid',remote,fid,path,'--local-no-preallocate','--multi-thread-streams','0','--retries','3','--checksum',stdin=subprocess.DEVNULL)
  need(temp.is_file() and (not h or digest(temp)==h),'cloud digest mismatch '+p.name)
  temp.replace(p)
+if not win:
+ # Always confirm the independently authenticated identity has access, even with a warm cache.
+ with tempfile.TemporaryDirectory(dir=root) as td:
+  download(work['AUDIT_ID'],Path(td)/'probe',work['AUDIT_HASH'])
+  if not (s/work['AUDIT_NAME']).exists():(Path(td)/'probe').replace(s/work['AUDIT_NAME'])
 release=s/'Globenic-r5-release.zip'
 download('1C9dYItbISwFf4B5wQYUun9eTO1jyTufW',release,'7fe37cf21a507e9fb555dce9fcfd38aab5276b306335d7b326aa64d6a220c592')
 with zipfile.ZipFile(release) as z:meta=json.loads(z.read('snapshot.json'))
@@ -87,6 +102,8 @@ with zipfile.ZipFile(index) as old,zipfile.ZipFile(release) as z:
   f.write_bytes(b)
  need(not (s/'snapshot.json').is_symlink(),'unsafe manifest')
  (s/'snapshot.json').write_bytes(z.read('snapshot.json'))
+download(work['AUDIT_ID'],s/work['AUDIT_NAME'],work['AUDIT_HASH'])
+work['validate'](s)
 items=[x for x in meta['objects'] if x.get('id')]
 need(len(items)==len({x['id'] for x in items})==1264 and all(x['owner']=='aitoolsyyds@gmail.com' and x['content_version']=='sha256:'+x['sha256'] for x in items),'unbound catalog')
 if a.sample:
@@ -95,25 +112,30 @@ if a.sample:
 else:
  used=sum(x['bytes'] for x in items if (s/x['path']).is_file())
  if not (root/'restored').exists():need(shutil.disk_usage(root).free+used>800000000000,'full recovery needs ~800 GB free including download cache')
-log('3/5 Downloading',len(items),'objects. Existing matching hashes are reused.')
-def fetch(x):
- download(x['id'],s/x['path'],x['sha256'])
- log('SHA256 OK',x['path'],x['id'])
-unique={};aliases=[]
-for x in items:
- other=unique.setdefault(x['sha256'],x)
- if x is not other:aliases.append((other,x))
-with ThreadPoolExecutor(4) as pool:list(pool.map(fetch,unique.values()))
-for src,dst in aliases:
- q=s/dst['path'];need(q.resolve()==q,'unsafe alias');q.parent.mkdir(exist_ok=True,parents=True)
- if not q.exists():os.link(s/src['path'],q)
- need(digest(q)==dst['sha256'],'alias mismatch')
-log('4/5 Independent recovery identity and encrypted archive')
 with tempfile.TemporaryDirectory(dir='/dev/shm') as directory:
  key=Path(directory)/'identity'
  download(meta['identity']['id'],key)
  key.chmod(0o600)
  need(hashlib.sha256(get('age-keygen','-y',key)).hexdigest()==meta['identity']['public_sha256'],'wrong recovery identity')
+ log('3/5 Downloading',len(items),'objects. Existing matching hashes are reused.')
+ progress=threading.Lock()
+ finished=0
+ def fetch(x):
+  global finished
+  download(x['id'],s/x['path'],x['sha256'])
+  with progress:
+   finished+=1
+   log('SHA256 OK',x['path'],str(finished)+'/'+str(len(unique)),x['id'])
+ unique={};aliases=[]
+ for x in items:
+  other=unique.setdefault(x['sha256'],x)
+  if x is not other:aliases.append((other,x))
+ with ThreadPoolExecutor(4) as pool:list(pool.map(fetch,unique.values()))
+ for src,dst in aliases:
+  q=s/dst['path'];need(q.resolve()==q,'unsafe alias');q.parent.mkdir(exist_ok=True,parents=True)
+  if not q.exists():os.link(s/src['path'],q)
+  need(digest(q)==dst['sha256'],'alias mismatch')
+ log('4/5 Independent recovery identity and encrypted archive')
  buf=get('age','-d','-i',key,s/'base/delta68.tar.zst.age')
  data=run('zstd','-dcq',input=buf,stdout=subprocess.PIPE).stdout
  with tarfile.open(fileobj=io.BytesIO(data)) as tar:
@@ -140,13 +162,19 @@ with tempfile.TemporaryDirectory(dir='/dev/shm') as directory:
  dest=root/('preview' if a.sample else 'restored')
  run(sys.executable,'-I','-B',repo/'recover.py',s,dest,'--git',repo,'--key',key,*(['--sample'] if a.sample else []))
 log('5/5 Preparing relocated checkpoint and paused paths')
-state=root/'checkpoint';state.mkdir(exist_ok=True)
+state=root/'checkpoint';need(state.resolve()==state,'unsafe checkpoint');state.mkdir(exist_ok=True)
 paths={'project':dest/'project','results':dest/'t7/计算结果','evidence':s/'checkpoints','python':core/'venv/bin/python'}
 for p in (s/'checkpoints').iterdir():
  if p.suffix in ('.txt','.md','.json'):
   t=p.read_text().replace('/home/LOCAL_USER/quant-migration/restore',str(dest)).replace('/home/globenic/quant-migration/restore',str(dest)).replace('/Volumes/量化研究数据/计算结果',str(paths['results']))
+  need(not (state/p.name).is_symlink(),'unsafe checkpoint file')
   (state/p.name).write_text(t)
+for name in ('NEXT.md','local-paths.json','RECOVERY.json'):
+ need(not (root/name).is_symlink(),'unsafe checkpoint output')
+(root/'RECOVERY.json').write_text(json.dumps(dict(snapshot=meta['snapshot'],workset=work['AUDIT_HASH'],mode='sample' if a.sample else 'full',business='paused',checkout=get('git','-C',repo,'rev-parse','HEAD').decode().strip()),indent=2))
+need(not (state/'CURRENT.md').is_symlink(),'unsafe checkpoint status')
+(state/'CURRENT.md').write_bytes((repo/'HANDOFF_STATUS.md').read_bytes())
 (root/'local-paths.json').write_text(json.dumps({k:str(v) for k,v in paths.items()},ensure_ascii=False,indent=2))
-(root/'NEXT.md').write_text('PAUSED. Read checkpoint/00-progress.md, 00 requirements and checklist, 01/02/03 Goal and progress. No automation or business startup. See snapshot/omissions.tsv and snapshot/review339.json. Use local-paths.json.\n')
+(root/'NEXT.md').write_text('PAUSED. Read checkpoint/CURRENT.md, checkpoint/00-progress.md, 00 requirements and checklist, 01/02/03 Goal and progress. No automation or business startup. See snapshot/omissions.tsv and snapshot/review339.json. Use local-paths.json.\n')
 run(sys.executable,'-I','-B',repo/'resolve_paused.py',root)
 log('PAUSED',state,'sample' if a.sample else 'full attempt','declared omissions',meta['omitted'],s/'omissions.tsv')
