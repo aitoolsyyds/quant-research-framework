@@ -1,5 +1,7 @@
-# Globenic 个人恢复 · 业务暂停
+# Globenic 个人备份 · 业务暂停
 
-把 https://github.com/aitoolsyyds/quant-research-framework 交给 AI，按照 [START_HERE](START_HERE.md) 在 Ubuntu 24.04 或 WSL2 x86_64 恢复。首次恢复先检查空间及应用测试名单，由本人完成 GitHub 和 Google 原生登录。备用身份的首次授权和全量落盘仍待实测。不要发送密码、密钥或登录令牌。
+唯一入口 https://github.com/aitoolsyyds/quant-research-framework
 
-当前入口是 main 的 bootstrap.py。只使用它绑定的 r5 清单、原件和工作集审计。历史分支与旧说明仅供溯源。读取[当前断点](HANDOFF_STATUS.md)，完成后保持所有研究、交易和调度暂停。
+本轮只核对 GitHub 与 Drive 的云端备份完整性。先读[当前状态和四条断点](HANDOFF_STATUS.md)、[汇总回执](CLOUD_PROOF.json)和[逐对象读回](CLOUD_OBJECTS.tsv)。旧分支及归档指令只作溯源。
+
+[START_HERE](START_HERE.md) 供将来明确要求恢复时使用。当前不自动执行安装、授权、下载、研究、交易或调度。不要提交或发送任何登录凭据。

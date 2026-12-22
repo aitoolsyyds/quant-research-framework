@@ -1,0 +1,239 @@
+{
+  "scope": "Personal cloud completeness. No restoration, authorization or research acceptance.",
+  "as_of": "2026-12-22T14:41:11.623762+00:00",
+  "states": [
+    {
+      "line": "00",
+      "status": "paused",
+      "goal_equal": true,
+      "goal_hash": "3fb559a8926324a2ba2904941e03a2b8b67cfffadbb38aafef9e48a73da9939d"
+    },
+    {
+      "line": "01",
+      "status": "paused",
+      "goal_equal": true,
+      "goal_hash": "497fbf5005ddb7b413239dea4f5510599d28117091e9657447d5718229bebcd4"
+    },
+    {
+      "line": "02",
+      "status": "paused",
+      "goal_equal": true,
+      "goal_hash": "4fb68f3ac1d6bfb7ce5bf821a74dce202900609c2b1651e3328508f30279dccc"
+    },
+    {
+      "line": "03",
+      "status": "blocked",
+      "goal_equal": true,
+      "goal_hash": "03a59945e1455af21de7d41abfe7a35350a10bf76a562629eeaa2c589ddb66fc"
+    }
+  ],
+  "live": {
+    "dirs": 222591,
+    "files": 1079665,
+    "bytes": 520177741726,
+    "links": 190400
+  },
+  "events_since_freeze": 0,
+  "method": "Original full SHA256 ledger plus live no-follow path, size, mode, mtime and ctime change detection, exact symlink text. Rehash new or suspect files only.",
+  "original_ledger": {
+    "stats": {
+      "verified": 1121955,
+      "logical_bytes": 520991994627
+    },
+    "errors": [],
+    "sha256": "3cdf3b20f6c226fe9e9482460b50151895c13985614bfd0a0601e38ea2303b1c",
+    "utc": 1797931192.8283482,
+    "scope": "live local regular files; no remote extraction"
+  },
+  "retained_path_hash": "955553cd7d3de1aabab5ce6ea7b349a9c8b6f3d6bc67f0e5cd20706d0b48c171",
+  "mapping_sha256": "f558856390c875b789c27b4e722eec3df398f496e639ad73280c4c17bfeaf3d0",
+  "mapping_with_historical_source_ids": {
+    "counts": {
+      "required exact": 1079654,
+      "sanitized or filtered evidence": 10,
+      "link": 190400,
+      "rebuildable": 42290,
+      "withheld fixture": 1
+    },
+    "sha256": "19319df3b7653be80e1b9d001515790624dd11802678509106c84842de1bcea5",
+    "expanded": true
+  },
+  "git": {
+    "files": 24012,
+    "bytes": 230585871,
+    "sha_manifest": "b8004b2a6810b9c6f19a42a2a6a64f5cf8648b7a588fcea80afd366f38764ae0",
+    "git_tree": "a4bd7fa313c4eb135270b666647731f98cf7e031"
+  },
+  "required_by_root": {
+    "t7": [
+      937035,
+      514389753417
+    ],
+    "project": [
+      137825,
+      5772673933
+    ],
+    "inactive33": [
+      4804,
+      13538898
+    ]
+  },
+  "classification_original_bytes": {
+    "required exact": [
+      1079654,
+      520128438717
+    ],
+    "sanitized or filtered evidence": [
+      10,
+      49301301
+    ],
+    "rebuildable": [
+      42290,
+      814252901
+    ],
+    "withheld fixture": [
+      1,
+      1708
+    ]
+  },
+  "required_stored_bytes": 520175966248,
+  "links": {
+    "indexed": 190400,
+    "resolved": 190398,
+    "source_absent_test_targets": 2
+  },
+  "drive": {
+    "snapshot": "Globenic-20261222-r5",
+    "owner": "aitoolsyyds@gmail.com",
+    "payloads": 1264,
+    "payload_bytes": 172865205226,
+    "bindings": {
+      "Globenic-r5-release.zip": {
+        "id": "1C9dYItbISwFf4B5wQYUun9eTO1jyTufW",
+        "bytes": 157155,
+        "sha256": "7fe37cf21a507e9fb555dce9fcfd38aab5276b306335d7b326aa64d6a220c592"
+      },
+      "Globenic-r5-workset-audit.zip": {
+        "id": "1Z6N7xlmafaCaj5NqsYMeVXBl_ztWqo05",
+        "bytes": 775541,
+        "sha256": "bd4315c6a2a20b3c543030247556e8a474eb816fda3f605f54ed6a9fb0d10bf9"
+      },
+      "Globenic-control.zip": {
+        "id": "18C0wPC9GBCQBIf9TEYNOjkMWoVFhr0re",
+        "bytes": 74173423,
+        "sha256": "c8049db8a3681ed28725ca0168b6f6c5a9f1458d5b71cf70a141ab08ea584153"
+      }
+    },
+    "object_catalog_sha256": "88bcc8bdedbb7c72d4db8e1ee08b40bb25ab8f4a58ca63f042cccbef0d442bcd",
+    "version": "sha256:<digest> and current Drive modifiedTime; no new immutable revision claim",
+    "prior_evidence": {
+      "reused": 1231,
+      "increment": 29,
+      "migration": 4
+    },
+    "prior_bytes": {
+      "reused": 170350465032,
+      "increment": 2507777673,
+      "migration": 6962521
+    },
+    "observations": {
+      "orig": {
+        "time": "2026-12-22T14:40:38.092166+00:00",
+        "count": 644,
+        "bytes": 114381525352
+      },
+      "root": {
+        "time": "2026-12-22T14:40:37.264172+00:00",
+        "count": 54,
+        "bytes": 11517328438
+      },
+      "hist": {
+        "time": "2026-12-22T14:41:43.745259+00:00",
+        "count": 572,
+        "bytes": 47139667272
+      },
+      "key": {
+        "time": "2026-12-22T14:41:40.685222+00:00",
+        "count": 1,
+        "bytes": 2089
+      }
+    },
+    "isolated_identity": {
+      "count": 1,
+      "bytes": 2089,
+      "owner_and_hash_match": true
+    },
+    "preserved_unneeded": {
+      "test_files": 2,
+      "identical_inflight_copy": 1,
+      "bytes": 98209717
+    },
+    "canonical_files": 1268,
+    "canonical_bytes": 172940313434,
+    "missing_ids": 0,
+    "hash_size_owner_mismatches": 0,
+    "uploaded_now": 0,
+    "uploaded_bytes_now": 0
+  },
+  "checkpoints": {
+    "checkpoints/00-MVP执行清单.md": [
+      "Globenic-control.zip",
+      "5fccdbdcc88d4db816da9d93ca72bff71a7d4c5a0ee17235929d5ca37cecbc12"
+    ],
+    "checkpoints/00-MVP需求与验收.md": [
+      "Globenic-control.zip",
+      "aa437d1f7e577b95f00182c76fccee16bb7c5810b8ccec18dc8f8e3b1a00dda1"
+    ],
+    "checkpoints/03-handoff.md": [
+      "Globenic-control.zip",
+      "95fd64f35d23bd04f8d56b1d77f26d3de92787fc6ac18e9dfb26aa8ab5199b03"
+    ],
+    "checkpoints/02-Goal.md": [
+      "Globenic-control.zip",
+      "2e68c8898925bbf3975787b332abcb5b05df5cddad164c03eac1015f5ce38c35"
+    ],
+    "checkpoints/02-gaps.md": [
+      "Globenic-control.zip",
+      "d78b066fcb90304f5a5e6c4e66cc8b09ad658e10ed742ff3b73d5c64c06e0be8"
+    ],
+    "checkpoints/00-progress.md": [
+      "Globenic-r5-release.zip",
+      "c65a3b53984008cf9ce5c17c1006c05b8d130bef9362eb6d53060c9b8da7db73"
+    ],
+    "checkpoints/00-MVP模型路由.json": [
+      "Globenic-control.zip",
+      "033c18046fc026e9267d2c26add3e3f8d60715b12e32b017fff35462ab6fbb76"
+    ],
+    "checkpoints/01-Goal.md": [
+      "Globenic-control.zip",
+      "690b8fe745f6d9cbc181d9efd050d1d10fdbc1b6d9c81bf74cbdc026e19924e5"
+    ],
+    "checkpoints/00-Goal.md": [
+      "Globenic-r5-release.zip",
+      "8a3a91e748aaa840ec0c969412d29e985c43a0e97cc95e585d5cc792effd02cc"
+    ],
+    "checkpoints/03-progress.txt": [
+      "Globenic-control.zip",
+      "5ca74795ba97ca5680bdc27036e91ed3f36c5db58c0226b9cdaba2b0a4e8cdd6"
+    ],
+    "checkpoints/01-progress.md": [
+      "Globenic-control.zip",
+      "cf27428b1568d9790ae6a33b00d147deab10ad19a64bda4ea3e2d116eab1dbf0"
+    ],
+    "checkpoints/02-progress.md": [
+      "Globenic-control.zip",
+      "b9367c61a84cc378359ae05173d17a520282705cf975e8fb8ae0e45a5848c333"
+    ],
+    "checkpoints/恢复说明.md": [
+      "Globenic-r5-release.zip",
+      "7cba0c186fff39d02cd26a7a2f8bea9f0344633e529208704dff8866782fbbd1"
+    ],
+    "checkpoints/03-Goal.md": [
+      "Globenic-control.zip",
+      "770121f93cfb88aa6105523400e66dccaa5e1c85336ab7d586c0e9bcfc9925c2"
+    ]
+  },
+  "current_00": "HANDOFF_STATUS.md; Drive 00 Goal and progress are historical.",
+  "missing_required_mappings": 0,
+  "limits": "520 packages use earlier receiver receipts and reconstructed group evidence. No bulk re-download or restore. Private fixture excluded; 10 files only sanitized/filtered. No user session preservation."
+}
