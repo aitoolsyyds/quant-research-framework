@@ -53,22 +53,7 @@ if a.existing_owner_login and shutil.which('wslpath') and shutil.which('cmd.exe'
    win=True;rc=[str(exe),'--config',get('wslpath','-w',conf).decode().strip()];remote='qdrive:'
 if a.existing_owner_login:need(win,'Requested owner profile unavailable')
 if not win:
- auth=Path.home()/'.config/GlobenicRestore'
- auth.mkdir(parents=True,exist_ok=True,mode=0o700)
- need(auth.resolve()==auth and not (auth/'readonly.conf').is_symlink(),'unsafe OAuth configuration')
- rc+=['--config',str(auth/'readonly.conf')]
- log('Independent Drive login. Use the invited identity only. No credentials from Windows are imported.')
-if not win and remote not in get(*rc,'listremotes').decode().splitlines():
- log('Sign in to Drive as the invited personal account. Use the login link printed by rclone on this machine.')
- try:
-  with tempfile.TemporaryDirectory(dir=auth) as td:
-   fresh=Path(td)/'readonly.conf'
-   run(*rc[:-1],str(fresh),'config','create',remote[:-1],'drive','scope','drive.readonly','config_auth_no_browser','true','--no-output')
-   need(fresh.is_file() and fresh.stat().st_size>0,'missing native OAuth configuration')
-   fresh.chmod(0o600)
-   os.link(fresh,auth/'readonly.conf')
- except subprocess.CalledProcessError:
-  raise SystemExit('Native Drive OAuth failed. For Google 403 rate_limit_exceeded stop and wait for public client quota or use a locally authorized installed client. No account fallback. Never send tokens.')
+ rc=runpy.run_path(str(repo/'drive_login.py'))['login']()
 s=root/'snapshot';need(s.resolve()==s,'unsafe cache');s.mkdir(exist_ok=True)
 def download(fid,p,h=None):
  need(p.resolve()==p,'unsafe path')
@@ -80,11 +65,6 @@ def download(fid,p,h=None):
  run(*rc,'backend','copyid',remote,fid,path,'--local-no-preallocate','--multi-thread-streams','0','--retries','3','--checksum',stdin=subprocess.DEVNULL)
  need(temp.is_file() and (not h or digest(temp)==h),'cloud digest mismatch '+p.name)
  temp.replace(p)
-if not win:
- # Always confirm the independently authenticated identity has access, even with a warm cache.
- with tempfile.TemporaryDirectory(dir=root) as td:
-  download(work['AUDIT_ID'],Path(td)/'probe',work['AUDIT_HASH'])
-  if not (s/work['AUDIT_NAME']).exists():(Path(td)/'probe').replace(s/work['AUDIT_NAME'])
 release=s/'Globenic-r5-release.zip'
 download('1C9dYItbISwFf4B5wQYUun9eTO1jyTufW',release,'7fe37cf21a507e9fb555dce9fcfd38aab5276b306335d7b326aa64d6a220c592')
 with zipfile.ZipFile(release) as z:meta=json.loads(z.read('snapshot.json'))

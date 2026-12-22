@@ -30,7 +30,7 @@ Git main 最新提交中的 bootstrap.py 固定 Globenic-r5-release.zip 的 ID �
 
 ## 登录和验证
 
-首次运行请本人在目标机登录获邀 GitHub 账号及 Link123260@gmail.com。按 rclone 提示打开本机授权页。默认使用 rclone 内置公共客户端和独立只读配置。若 Google 返回 403 rate_limit_exceeded，保留目录，等待配额恢复再由 AI 重试。不得换账号、复制会话或索要登录秘密。专用 Globenic Quant Migration 应用未随仓库分发。仅原机所有者核验可显式传 --existing-owner-login。此模式不构成新机或获邀身份登录验证。
+首次运行请本人在目标机登录获邀 GitHub 账号及 Link123260@gmail.com。按 rclone 提示打开本机授权页。默认使用 Globenic Quant Migration 的公开客户端 ID 和独立只读授权。drive_login.py 首次登录会核验受限审计包摘要，成功后才保留本机授权。仅核对登录可在安装官方 rclone 后执行 python3 -I -B drive_login.py。若遇权限、测试用户或客户端错误，保留错误类型并停止相应下载。不得导出账号令牌、复制原机配置、扩大权限或自动切回公共客户端。仅原机所有者核验可显式传 --existing-owner-login。此模式不构成新机或获邀身份登录验证。
 
 入口末尾运行 resolve_paused.py，读取 local-paths.json，核对在新目录恢复的 Portal 源码摘要，解析其路径配置并执行外盘保护工具 --help。复查时由 AI 用 python3.12 -I -B resolve_paused.py 加恢复目标绝对路径。不会启动 Portal 或调度业务。保留 Mac 外盘 UUID 保护，不承诺迁移后的正式业务可启动。断点在 checkpoint，恢复业务需用户另行授权。仅以完整验收回执判断已验证范围。
 
