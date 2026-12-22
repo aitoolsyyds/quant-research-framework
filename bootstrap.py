@@ -12,6 +12,7 @@ def log(*a):print(*a,flush=True)
 cli=argparse.ArgumentParser()
 cli.add_argument('--existing-owner-login',action='store_true',help='explicit same-machine owner validation only')
 cli.add_argument('--sample',action='store_true')
+cli.add_argument('--space-only',action='store_true',help='read-only full capacity check, no installation or sign-in')
 cli.add_argument('--target',type=Path,default=Path.home()/'Globenic-personal-20261222-r5')
 a=cli.parse_args()
 os.umask(0o077)
@@ -19,6 +20,11 @@ repo=Path(__file__).resolve().parent
 root=a.target.absolute()
 need(__debug__ and sys.version_info[:2]==(3,12) and platform.machine()=='x86_64','Run python3.12 without -O on Ubuntu x86_64')
 need(root.resolve()==root and not root.is_relative_to(repo),'unsafe restore location')
+if a.space_only or not a.sample:
+ try:runpy.run_path(str(repo/'capacity.py'))['check'](root)
+ except (OSError,subprocess.SubprocessError,ValueError,RuntimeError) as exc:
+  raise SystemExit('Cannot verify capacity. Full restore stopped before any changes. '+type(exc).__name__) from None
+ if a.space_only:raise SystemExit(0)
 marker=root/'PAUSED.json'
 if root.exists():need(marker.is_file() and not marker.is_symlink() and json.loads(marker.read_text())=={'id':'Globenic-20261222-r5','state':'paused'},'choose a new directory')
 else:
@@ -89,9 +95,6 @@ need(len(items)==len({x['id'] for x in items})==1264 and all(x['owner']=='aitool
 if a.sample:
  items=[x for x in items if x['path'] in ['history/'+meta['sample'],'base/historic18.age','win001.zip','base/delta68.tar.zst.age','base/derived11/00001-901f255b900aba95.tar.zst.age','base/origin10/00120-e76ab5d5a47025e3.tar.zst.age','base/remaining14/00142-b27a0eeccb3dfbed.tar.zst.age']]
  need(len(items)==7,'sample catalog mismatch')
-else:
- used=sum(x['bytes'] for x in items if (s/x['path']).is_file())
- if not (root/'restored').exists():need(shutil.disk_usage(root).free+used>800000000000,'full recovery needs ~800 GB free including download cache')
 if not a.sample:
  with tempfile.TemporaryDirectory(dir='/dev/shm') as pre:
   probe=Path(pre)/'identity'

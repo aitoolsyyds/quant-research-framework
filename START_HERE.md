@@ -12,6 +12,7 @@
     gh auth status || gh auth login --web --git-protocol https
     gh repo clone aitoolsyyds/quant-research-framework -- --single-branch --branch main
     cd quant-research-framework
+    python3.12 -I -B bootstrap.py --space-only
     python3.12 -I -B bootstrap.py
 
 仅验证小样本时追加 --sample。换独立目标使用 --target 加绝对路径。sample 不代表整库成功。查看输出目录 NEXT.md、local-paths.json、checkpoint/、snapshot/omissions.tsv、snapshot/review339.json。恢复入口只改本地断点副本和路径映射，保留原始代码、外盘保护和冻结证据。第三方环境归档不代表这些环境已可运行。绑定核心环境为 NumPy、PyArrow、DuckDB。原机器账号、原生对话运行态、硬件、外盘挂载和其他授权不能从文件复原。
@@ -37,3 +38,13 @@ Git main 最新提交中的 bootstrap.py 固定 Globenic-r5-release.zip 的 ID �
 ## 混合包读取
 
 5 个含缓存的 ZIP 优先复用本地已核对的完整包。没有完整包时，selected.py 在绑定目录比对 Drive ID、长度与云端 SHA-256，仅按范围读取中央目录和必要成员。逐个解压核对成员 SHA-256，稀疏文件以 .selected 结尾，不能当作原包。不会为清缓存而改写云端历史备份。分段请求较多，遇限额或断网保留目标，重跑会先核对已下载分段。清单级与成员级校验不等于已下载并独立计算整个混合包的 SHA-256。
+
+## 容量与断点
+
+完整恢复在安装、认证、下载和创建新目录之前先运行 capacity.py。用同一 --target 重试。默认目标为 ~/Globenic-personal-20261222-r5。原生 Ubuntu 使用本地 4 KiB 块文件系统。WSL2 须在发行版 Linux 根文件系统内运行，同时检查发行版实际 VHDX 所在的 Windows 卷，按两者可用空间的较小值判断。宿主机卷未能核实时停止全量恢复。不得清理源文件腾空间。
+
+r5 需要写出 520,175,966,248 字节，按 4 KiB 取整为 522,703,679,488 字节。缓存按 1,263 个不同摘要的完整对象上限计 172,859,195,392 字节。分段读取会降低实际占用。历史重建保留 30 个父归档，临时区最高 13,798,731,776 字节。三者保守相加为 709,361,606,656 字节，阶段峰值不一定重合。再留 90,638,393,344 字节供目录、索引、控制件、环境、临时文件和余量，总预算 800,000,000,000 字节。以上为规划值，未测全量高水位。续传只抵扣本版本恢复目录和缓存中已分配的单链接普通文件空间，摘要仍逐项验证。
+
+## 独立登录的验证边界
+
+Globenic Quant Migration 处于 External Testing。须先由项目所有者核对获邀邮箱在测试名单内，GitHub 邀请和 Drive 文件共享均不能代替应用测试资格。仅使用本机官方 rclone 原生授权，公开客户端 ID 用来标识应用。rclone 1.76.1 在覆盖 ID 时清空共享客户端密钥，实测原生请求无 PKCE，未附非空客户端密钥。Google 桌面文档把密钥标为可选，真实授权回调、换码及刷新仍需在对应身份下核验。若出现 invalid_client、access_denied、限额或其他失败，保留错误类型，停止登录。不要自行创建凭据、切换账号、导出令牌或把密钥写入仓库。只有通过受限审计包校验才会保存独立登录。原机样本不证明独立登录成功。
