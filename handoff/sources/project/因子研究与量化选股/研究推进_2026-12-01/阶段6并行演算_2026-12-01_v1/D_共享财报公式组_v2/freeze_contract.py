@@ -1,0 +1,15 @@
+import hashlib,json,sys
+from pathlib import Path
+sys.dont_write_bytecode=True
+P=Path(__file__).resolve().parent
+E=json.loads((P/'source_contract_evidence.json').read_text())
+cache=P.parent/'D_财报计算扩展_v1/shared33_cache_v1'
+sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
+rows=[]
+for source in E['sources']:
+ name=source['source_id'].split(':')[-1]
+ rows.append({**source,'name':name,'project_definition_version':'SHARADAR_NATIVE_OSAP_ARY_FIELDQA_'+name+'_V2_PROPOSED','dimension':'ARY_ONLY','model_month_start_lag':6,'model_carry_months':12,'lag_policy':'exact calendar targetmonth offset, not report-row shift','source_missing_branch':{'OPLeverage':'only source-missing sgna ->0','OperProfRDLagAT':'source-explicit causal observed-panel FFILL, then residual source-missing rnd ->0; invalid quality/nonreliance blocks, never sameperiod older-vintage fallback','rd_sale':'computed zero ->source missing','sgr':'zero lagrevenue ->source missing','SurpriseRD':'both R&D known; four source conditions then1else0; unknown zero/nonfinite intermediate held'}.get(name,'no additional fill; inputmissing propagates'),'zero_division':'explicit source zero NULL only sgr/OperProf; all other rawdivide zero branches held until source runtime/export equivalence is fixed','precision':'exact Fraction from cached Decimal, 60 significant Decimal display; no epsilon','direction':'rawonly; not applied'})
+contract={'version':'D.shared-financial15.2','status':'FROZEN_BEFORE_REAL_FORMULA_RUN','sources':rows,'fixed_native_ids':[107345,108317,108939],'period':'202012','decision_at':'2021-01-04T21:00:00+00:00','field_quality_required':{'quality_cache_sha256':sha(P/'quality12.parquet'),'enum_source':sha(P/'quality_codes.json'),'source_null_codes':[1,2,3],'invalid_parse_codes':list(range(4,13)),'domain_nonzero':'reject only affected field','no_blanket_rowmask_rejection':True},'input_cache':{'path':str(cache/'selected33.parquet'),'sha256':sha(cache/'selected33.parquet')},'source_refs':{'path':str(cache/'source_refs.json'),'sha256':sha(cache/'source_refs.json')},'cache_acceptance':'财报33字段共享缓存中控验收_v1.json','kernel':'existingD5financial-interface1.1 normalization/latestavailable/nonreliance; no rawreader','model_clock':'sameexplicit sourceanchorDATE strict nextXNAS sessionclose PROJECT_V2; max withnativeARassumedclock','actual_published_at':None,'actual_available_at':None,'helper_scope':'native directfields only; Compustatpreparer NI/price/link/cohort andhistoricalcurrency/FX equivalence notaccepted','resources':{'source_fact_reads':0,'quality_reads':'authorized12RGalreadycached; no furtherqualityscan','maximum_output_rows':45,'maximum_RSS_bytes':1073741824,'Arrow_threads':2},'calculator_sha256':sha(P/'calculator.py'),'source_original_equivalence':False,'outputs_preserve_all_keys':True,'effects_labels_IC':False}
+f=P/'batch_contract.json'
+if f.exists():raise FileExistsError('no silent refreeze')
+f.write_text(json.dumps(contract,ensure_ascii=False,indent=2)+'\n');print(json.dumps({'sources':len(rows),'sha256':sha(f)}))

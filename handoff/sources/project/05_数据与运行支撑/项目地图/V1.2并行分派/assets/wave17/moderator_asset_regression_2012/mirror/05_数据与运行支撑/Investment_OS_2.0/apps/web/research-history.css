@@ -1,0 +1,29 @@
+.history-dashboard .history-card { margin-bottom: 18px; }
+.history-dashboard .history-card .card-head h2 { font-size: 16px; }
+.history-strategies { flex-direction: row; flex-wrap: wrap; gap: 7px; margin: 0 0 18px; }
+.history-strategies a { border: 1px solid var(--border); background: white; }
+.history-strategies .history-current { background: var(--pale); color: #244c3b; font-weight: 650; }
+.history-asof { display: grid; grid-template-columns: minmax(0, 25rem) auto; gap: 7px 9px; align-items: center; justify-content: start; }
+.history-asof label { grid-column: 1 / -1; font-size: 12px; color: #3e5148; }
+.history-asof label, .history-asof input { margin: 0; }
+.history-observed, .history-body { font-size: 13px; line-height: 1.55; }
+.history-body { padding: 0 22px 14px; overflow-wrap: anywhere; }
+.history-body > summary { cursor: pointer; padding: 12px 0 4px; color: #244c3b; }
+.history-dashboard table { font-size: 12px; }
+.history-dashboard td { color: #43564b; font-variant-numeric: tabular-nums; }
+.history-dashboard th { color: #485a4f; font-weight: 550; }
+.history-details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0 22px 20px; }
+.history-details dt { color: #43564b; font-size: 12px; }
+.history-details dd { margin: 4px 0 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.history-dashboard code { overflow-wrap: anywhere; }
+@media(max-width: 700px) { .history-details { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media(max-width: 520px) { .history-details { grid-template-columns: minmax(0, 1fr); } }
+@media(max-width: 850px) { .history-sidebar a em { display: block; margin-left: 0; } }
+.close-query { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; padding: 0 22px 10px; }
+.close-query label, .close-query small { display: block; margin: 0 0 4px; font-size: 12px; color: #43564b; }
+.close-query small { margin: 4px 0 0; }
+.close-query .button { margin-top: 20px; }
+.close-status { margin: 0; }
+.close-status:empty { display: none; }
+.close-status[data-phase="overdue"], .close-status[data-phase="error"] { color: #754818; }
+.close-status[data-phase="backfilled"], .close-status[data-phase="ready"] { color: #244c3b; }

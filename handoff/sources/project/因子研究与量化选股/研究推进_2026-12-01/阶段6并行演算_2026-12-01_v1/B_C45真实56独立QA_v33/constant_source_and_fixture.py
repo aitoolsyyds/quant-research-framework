@@ -1,0 +1,14 @@
+from pathlib import Path
+from decimal import Decimal as D,localcontext
+import json,hashlib,importlib.util,inspect,math,os
+H=Path(__file__).resolve().parent;N=H.parent;A=N/'A_市场66与月窗组件_v8/local_volume_HL_project_v1';contract=json.loads((A/'contract.json').read_text());e=contract['source_bindings'][0];b=Path(e['path']).read_bytes();assert len(b)==e['bytes']and hashlib.sha256(b).hexdigest()==e['sha256'];source=b.decode().splitlines();assert 'k2 = sqrt(8 / pi)'in source[7991]
+project=A/'components.py';pb=project.read_bytes();lines=pb.decode().splitlines();records=[{'line':i,'code':s}for i,s in enumerate(lines,1)if 'k2='in s or 'sigma=max'in s];assert len(records)==2
+s=importlib.util.spec_from_file_location('own_B33_qa',H/'qa.py');m=importlib.util.module_from_spec(s);s.loader.exec_module(m);old=inspect.getsource(m.cs);correct=old.replace('D(8)/(D(3)*D(str(math.pi)))','D(8)/D(str(math.pi))');ns={'D':D,'localcontext':localcontext,'math':math};exec(compile(correct,'<own_independent_CS_corrected>','exec'),ns)
+# Two adjacent nonoverlapping ranges [1,2] and [2,4], prior close2, no overnight shift.
+# beta=2*ln(2)^2; gamma=4*ln(2)^2; const=(sqrt2-1)^2.
+# sigma = (sqrt2+1)*ln(2)/k, k=sqrt(8/pi); spread clipped0.
+a=[dict(session_date='2020-12-01',high=2.,low=1.,close=2.,volume=5.),dict(session_date='2020-12-02',high=4.,low=2.,close=3.,volume=5.)]
+with localcontext()as ctx:
+ ctx.prec=80;two=D(2);pi=D(str(math.pi));k=(D(8)/pi).sqrt();closed=(two.sqrt()+1)*two.ln()/k;good=ns['cs'](a)[1]['sigma'];bad=m.cs(a)[1]['sigma'];assert abs(good-closed)<D('1e-55');assert abs(bad/closed-D(3).sqrt())<D('1e-55');assert ns['cs'](a)[1]['spread']==0
+out={'status':'PASS_PUBLIC_CLOSED_FORM_SOURCE_CHECK','PID':os.getpid(),'actual_exit':0,'origin':'ARTIFICIAL_ONLY','private_reads':0,'JKP_source_version':contract['source_versions']['JKP'],'original_source':e,'source_lines':[{'line':i,'code':source[i-1]}for i in [7992,8015,8016]],'approved_native_project_version':contract['version'],'project_component':{'path':str(project),'bytes':len(pb),'sha256':hashlib.sha256(pb).hexdigest(),'lines':records},'fixture':a,'hand_derivation':{'beta':'2*ln(2)^2','gamma':'4*ln(2)^2','constant':'(sqrt2-1)^2','k':'sqrt(8/pi)','sigma':'(sqrt2+1)*ln(2)*sqrt(pi/8)'},'expected_closed_form':str(closed),'corrected_oracle':str(good),'old_wrong_oracle':str(bad),'wrong_to_true_ratio':str(bad/closed),'reason_for_correction':'Original JKP and accepted native project explicitly use sqrt(8/pi); independently hand-reduced synthetic two-range case rejects the extra factor3, independent of all real outputs.'}
+(H/'constant_source_and_fixture_result.json').write_text(json.dumps(out,ensure_ascii=False,indent=2));print(json.dumps({'PID':os.getpid(),'actual_exit':0,'closed_form':str(closed),'corrected_matches':True,'old_wrong_ratio_sqrt3':True}))

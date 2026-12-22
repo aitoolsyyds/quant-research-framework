@@ -1,0 +1,38 @@
+[
+  {
+    "name": "pip",
+    "version": "24.2",
+    "metadata": "https://pypi.org/pypi/pip/24.2/json",
+    "filename": "pip-24.2-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/d4/55/90db48d85f7689ec6f81c0db0622d704306c5284850383c090e6c7195a5c/pip-24.2-py3-none-any.whl",
+    "sha256": "2cd581cf58ab7fcfca4ce8efa6dcacd0de5bf8d0a3eb9ec927e07405f4d9e2a2",
+    "size": 1815170
+  },
+  {
+    "name": "numpy",
+    "version": "2.5.5",
+    "metadata": "https://pypi.org/pypi/numpy/2.5.5/json",
+    "filename": "numpy-2.5.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+    "url": "https://files.pythonhosted.org/packages/99/61/522b973ba38987b22a4a71beaed2ea6ac9fd4f687baaa2bc9a45100625e0/numpy-2.5.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+    "sha256": "704d819265e5d1064d932968e9ee85fff2103ccc78c05b878c06943ba27b8507",
+    "size": 15720599
+  },
+  {
+    "name": "pyarrow",
+    "version": "26.0.1",
+    "metadata": "https://pypi.org/pypi/pyarrow/26.0.1/json",
+    "filename": "pyarrow-26.0.1-cp312-cp312-manylinux_2_28_x86_64.whl",
+    "url": "https://files.pythonhosted.org/packages/d3/79/e2fc9b1317b7a21e7bcd57eb035cac3fe72f47af3efe2ec3b4dea9a08a04/pyarrow-26.0.1-cp312-cp312-manylinux_2_28_x86_64.whl",
+    "sha256": "c718bf97a92a6dea97fd1062c3b9f9e2e83cb9cc926e752289fa4ffff41738f9",
+    "size": 55043763
+  },
+  {
+    "name": "duckdb",
+    "version": "2.0.1",
+    "metadata": "https://pypi.org/pypi/duckdb/2.0.1/json",
+    "filename": "duckdb-2.0.1-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+    "url": "https://files.pythonhosted.org/packages/0d/3e/da0560077b09e964a42c9e4ec735610aaf24e8f010aa46d33c3ef62760e1/duckdb-2.0.1-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+    "sha256": "39ffeb136abed770a496e5592a464f18a07b1543e7ddb1ff6453215e179f1647",
+    "size": 24944619
+  }
+]

@@ -1,0 +1,28 @@
+from pathlib import Path
+import json,csv,hashlib,collections
+O=Path(__file__).resolve().parent;R=O.parents[2]
+def L(p):return json.loads(p.read_text())
+x=L(O/'field_contracts.json');footer=L(O/'actual_footer_and_archive_evidence.json');tc=L(O/'table_key_and_reuse_contracts.json');inputs=L(O/'input_manifest.json');by={z['field_id']:z for z in x}
+assert len(x)==len(by)==42;assert collections.Counter(z['source_table'] for z in x)=={'descriptions':7,'tickers':28,'sp500':7}
+expected={t['table']+'.'+f for t in footer for f in t['CSV_header_only_read']};assert set(by)==expected
+for z in x:
+ assert z['actual_parquet_type']==z['original_physical_type']=='string';assert z['normalized_semantic_type'] and z['parse_or_projection_contract'] and z['missing_contract'];assert z['normalized_type_spec']['raw_column_never_overwritten'];assert z['global_base_or_stage5_signoff'] is None;assert not z['full_field_values_revalidated_this_task'];assert not z['raw_value_and_ordinal_retention']['present_in_existing_clean_parquet'];assert z['raw_value_and_ordinal_retention']['raw_csv_logical_record_ordinal'] is None;assert not z['raw_value_and_ordinal_retention']['global_cleaning_block_due_to_unknown_CSV_order'];assert z['raw_value_and_ordinal_retention']['source_ordinal_namespace']=='parquet_physical (never mislabeled raw_CSV)';assert 'SELECT DISTINCT' in z['raw_value_and_ordinal_retention']['do_not_substitute'];assert z['dictionary_evidence']['CSV_line']>=2
+ assert Path(z['official_local_doc']).exists()
+for t in footer:
+ assert not t['full_table_data_scanned_now'];assert not t['source_row_ordinal_present'];assert t['actual_footer']['rows']==t['prior_audit']['rows_after']==t['prior_audit']['rows_before'];assert t['prior_audit']['exact_duplicate_rows_removed']==0
+ archive_digest=next(v['sha256'] for v in inputs if v['path']==str(Path(t['archive']).resolve()));assert archive_digest==t['prior_audit']['source_sha256']==t['prior_full_CRC_receipt']['sha256']
+ parquet_digest=next(v['sha256'] for v in inputs if v['path']==str(Path(t['parquet']).resolve()));assert parquet_digest==t['prior_audit']['parquet_sha256']
+assert by['descriptions.unittype']['normalized_type_spec']['kind']=='utf8';assert by['descriptions.isfilter']['normalized_type_spec']['kind']=='nullable_boolean';assert by['tickers.isdelisted']['normalized_type_spec']['kind']=='nullable_boolean';assert by['tickers.permaticker']['normalized_type_spec']['kind']=='context_scoped_exact_int64_projection';assert by['tickers.siccode']['normalized_type_spec']['kind']=='utf8';assert 'not the listing or IPO date' in by['tickers.firstpricedate']['dictionary_description'];assert '未明确' in by['tickers.relatedtickers']['parse_or_projection_contract'];assert 'N/A' in by['sp500.contraticker']['parse_or_projection_contract'] and 'NA' in by['sp500.contraticker']['parse_or_projection_contract'];assert by['sp500.date']['normalized_type_spec']['date_timezone'] is None
+assert all('SP500_not_Nasdaq_universe' in z['scope_flags'] for z in x if z['source_table']=='sp500')
+assert {z['table']:z['snapshot_candidate_key'] for z in tc}=={'descriptions':['table','indicator'],'tickers':['table','permaticker','ticker'],'sp500':['date','action','ticker']}
+for z in inputs:
+ p=Path(z['path']);assert p.stat().st_size==z['bytes'];assert hashlib.sha256(p.read_bytes()).hexdigest()==z['sha256']
+assert len(list(csv.DictReader((O/'42字段合同.csv').open(encoding='utf-8-sig'))))==42
+# Freeze protection for all previous A packages; verify only their modest artifacts, no raw-table scans.
+A=O.parent/'A_用途合同';P=A/'consolidation_increment_v1';verified=0
+for mf in [A/'delivery_manifest.json',A/'rf_support/delivery_manifest.json',P/'delivery_manifest.json',P/'B_delayed_size_addendum_v1/delivery_manifest.json',P/'D_reader_evidence_v1/delivery_manifest.json',P/'price_overlay_evidence_v1/delivery_manifest.json',A/'effective_registry_v1/delivery_manifest.json',A/'rf_disposition_increment_v1/delivery_manifest.json',A/'final_stage5_registry_v1/delivery_manifest.json']:
+ for z in L(mf)['files']:
+  p=Path(z['path']);assert p.stat().st_size==z['bytes'];assert hashlib.sha256(p.read_bytes()).hexdigest()==z['sha256'];verified+=1
+handoff=L(O/'B_public_protocol_handoff.json');assert handoff['required_record_envelope']['raw_csv_logical_record_ordinal'] is None;assert not handoff['unknown_CSV_order_blocks_globalcleaning'];assert handoff['required_record_envelope']['source_ordinal_namespace']=='parquet_physical';assert L(O/'issues_and_limits.json')['issues'][0]['status']=='RESOLVED_CONTRACT_NAMESPACE_KEEP_CSV_ORDINAL_UNKNOWN'
+report={'status':'PASS_42_FIELD_CONTRACT_SCHEMA_AND_REUSE_BINDINGS_ONLY','field_count':42,'table_fields':{'descriptions':7,'tickers':28,'sp500':7},'dictionary_fields':303,'fresh_footer_rows':{t['table']:t['actual_footer']['rows'] for t in footer},'actual_archive_headers_match_footer_and_dictionary':True,'small_source_archive_and_clean_snapshot_hashes_match_prior_audits':True,'source_raw_values_reparsed_now':False,'new_full_table_scans':0,'canonical_typed_fields_written':0,'existing_3parquets_have_no_stored_ordinal_column':True,'accepted_source_locator':'frozenParquetphysicalordinal orrowgroup/offset','raw_CSV_logical_ordinal_all_null':True,'unknownCSVorder_blocks_globalcleaning':False,'old_A_frozen_files_unchanged':verified,'structural_reuse_validated_not_full_domain_cleaning':True,'B_common_protocol_actual_integration':'NOT_DONE_BY_THIS_TASK','global14table_cleaning_complete':False,'stage5_overall_signoff':None}
+(O/'validation_report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n');print(json.dumps(report,ensure_ascii=False))

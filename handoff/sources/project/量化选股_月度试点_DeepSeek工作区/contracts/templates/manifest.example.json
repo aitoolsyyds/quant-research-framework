@@ -1,0 +1,16 @@
+{
+  "schema": "quant-monthly-pilot-input-v1",
+  "market": "NASDAQ_COMMON_USD",
+  "snapshot_id": "",
+  "source": "",
+  "usage_evidence": "",
+  "eligibility_evidence": "",
+  "calendar_evidence": "",
+  "calendar_complete": false,
+  "market_return_index": "SPLIT_AND_CASH_DISTRIBUTION_ADJUSTED_PRICE_INDEX",
+  "fundamentals_basis": "ARY_ANNUAL_ARQ_DISCRETE_SAME_CURRENCY_AS_FILED",
+  "eligible_universe": {
+    "2021-01-29": {"rows": 0, "ids_sha256": "", "complete": false}
+  },
+  "files": {"calendar.csv": "", "universe.csv": "", "market.csv": "", "fundamentals.csv": "", "outcomes.csv": ""}
+}

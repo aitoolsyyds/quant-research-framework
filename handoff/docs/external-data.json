@@ -1,0 +1,45 @@
+{
+  "purpose": "same-owner personal backup across accounts",
+  "business": "paused",
+  "included_data": false,
+  "legacy_manifest": "drive_restore/drive_restore_manifest.json",
+  "external": [
+    [
+      "Drive legacy archives",
+      "metadata only, 11/14 legacy entries matched, see comparison.json"
+    ],
+    [
+      "Current data, results, checkpoints, original 00/01/02/03 Goals and records",
+      "separate private backup managed by 00, completeness unknown"
+    ],
+    [
+      "Nasdaq point-in-time identity, eligibility, delistings and trading calendar",
+      "not included"
+    ],
+    [
+      "Prices, adjustments, corporate actions, fundamentals and original filings",
+      "not included"
+    ],
+    [
+      "Provider entitlements, subscriptions, Sharadar source evidence and freshness",
+      "verify independently for intended use"
+    ],
+    [
+      "Holdings, orders, account ledger and configuration",
+      "not included, never infer actual positions"
+    ],
+    [
+      "Returns from 2021 onward",
+      "sealed"
+    ],
+    [
+      "Original volume, symlink targets, databases and unpublished packages",
+      "no fallback, no auto-restore"
+    ],
+    [
+      "Qlib, RD-Agent, external runtimes, Node, platform and adapter services",
+      "not provisioned"
+    ]
+  ],
+  "team_rights": "unknown, outside personal backup scope"
+}

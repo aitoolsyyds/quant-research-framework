@@ -1,0 +1,81 @@
+"""Projection of exact533 metadata and pinned accepted component routes; no factor math."""
+from pathlib import Path
+import hashlib,importlib.util,json,sys
+sys.dont_write_bytecode=True
+H=Path(__file__).resolve().parent;NUM=H.parent;RUN=NUM.parent;BOARD=RUN.parent
+CTL=BOARD/'中控/新中控接手_2026-12-01'
+def load(p):return json.loads(Path(p).read_text())
+def canonical(x):return json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(',',':'))
+def digest(x):return hashlib.sha256(canonical(x).encode()).hexdigest()
+def pin(p):p=Path(p).resolve();return dict(path=str(p),bytes=p.stat().st_size,sha256=hashlib.sha256(p.read_bytes()).hexdigest())
+def module(name,p):s=importlib.util.spec_from_file_location(name,p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
+
+# Only a matching existing root receipt can activate a batch's registered sources.
+FINANCE={
+ 'JKP流量比率13项真实计算与合同更正中控验收_v1.json':'D_JKP流量比率算子_v10',
+ 'JKP效率周转8项真实计算中控验收_v1.json':'D_JKP效率周转算子_v11',
+ 'JKP流量增长16项真实计算中控验收_v1.json':'D_JKP流量增长算子_v12',
+ 'JKP预期现金流16项真实计算中控验收_v1.json':'D_JKP预期现金流算子_v14',
+ 'CCC负成本有限边界计算中控验收_v1.json':'D_CCC真实有限分支_v13',
+ 'tax_pi正税前利润真实比率中控验收_v1.json':'D_tax_pi真实有限分支_v17',
+}
+
+def build():
+ cp=CTL/'当前533计算验收覆盖_v39.json';coverage=load(cp);assert len(coverage['records'])==533
+ reader=RUN/'阶段6计算正确性验收/A_全533候选分批规格修订_v2/read_specs.py'
+ specs={x['source_id']:x for x in module('unified_frozen_specs',reader).effective_specs()};assert len(specs)==533
+ capabilities=load(H/'capabilities.json')if(H/'capabilities.json').exists()else{}
+ groups={};records={};allpins={str(cp):pin(cp),str(reader):pin(reader)}
+ def group(key,kind,folder,contractfile='contract.json',**kwargs):
+  if key not in groups:
+   p=NUM/folder;c=load(p/contractfile)
+   groups[key]=dict(group=key,kind=kind,folder=str(p),contract=pin(p/contractfile),tested=capabilities.get(key,{}).get('status')=='PASS',**kwargs)
+  return groups[key]
+ for root in coverage['records']:
+  sid=root['source_id'];spec=specs[sid];assert spec['source_version']==root['source_version']
+  accepted=root['status'].startswith('CONTROLLER_ACCEPTED')
+  rec=dict(source_id=sid,source_version=root['source_version'],accepted_case=accepted,root_status=root['status'],root_receipts=root.get('acceptance_evidence',[]),source_spec_entry=str(reader)+'#effective_specs/'+sid,source_parameters=spec['parameters_and_guards'],routes=[],execution_state='ADAPTER_PENDING'if accepted else'HELD_UNACCEPTED',limits=root.get('local_gates',[]))
+  records[sid]=rec
+  for b in rec['root_receipts']:
+   assert pin(b['path'])['sha256']==b['sha256'];allpins[b['path']]=pin(b['path'])
+  if not accepted:continue
+  receipts={Path(b['path']).name for b in rec['root_receipts']}
+  def add(g,version,basis,params,roles,source_entry=None,**extra):
+   rid=digest(dict(source=sid,version=version,basis=basis,params=params))
+   rec['routes'].append(dict(route_id=rid,project_version=version,input_basis=basis,parameters=params,group=g['group'],kind=g['kind'],execution_state='EXECUTABLE_TESTED'if g['tested']else'ADAPTER_PENDING',role_bindings=roles,root_receipts=rec['root_receipts'],source_entry=source_entry,**extra))
+  for receipt,folder in FINANCE.items():
+   if receipt not in receipts:continue
+   g=group(folder,'finance',folder,'batch_contract.json');c=load(g['contract']['path']);source=next(x for x in c['sources']if x['source_id']==sid)
+   operator=pin(c['operator']['path']);g['operator']=operator;g['context']=pin(Path(g['folder'])/'flow_context.py')
+   add(g,source['project_definition_version'],c['version']+':'+c['input_cache']['sha256'],{'component':source['name']},source['role_bindings'],source_entry=source)
+  if '月度36项项目计算中控验收_v1.json'in receipts:
+   sub='JKP31_monthly_price_index_components_v1'if sid.startswith('JKP')else'OSAP16_monthly_operator_components_v1';folder='A_市场66与月窗组件_v8/'+sub
+   g=group(sub,'monthly_jkp'if sid.startswith('JKP')else'monthly_osap',folder);c=load(g['contract']['path']);source=next(x for x in c['source_scope']if x['source_id']==sid)
+   params=source['parameters']if sid.startswith('JKP')else{k:source[k]for k in ['lags','kind','MR_all_original_missing_guard']}
+   role='monthly_total_return'if sid.startswith('JKP')else'ret';g['operator']=pin(Path(g['folder'])/('monthly.py'if sid.startswith('JKP')else'operators.py'))
+   add(g,c['version'],c['version']+':'+(c.get('input_packet')or c['packet'])['sha256'],params,[dict(input=role,actual_fields=['stocks.closeadj','stocks.date'])],source_entry=source)
+  if '长季节性11项真实计算中控验收_v1.json'in receipts:
+   g=group('long_seasonal','monthly_long','A_市场66与月窗组件_v8/long_seasonal_numeric_v1');c=load(g['contract']['path']);source=next(x for x in c['scope_register']if x['source_id']==sid);sp=source['source_spec'];params=sp['parameters']if sid.startswith('JKP')else{k:sp[k]for k in ['lags','kind','MR_all_original_missing_guard']}
+   add(g,source['input_project_version'],c['version']+':'+c['packet']['sha256'],params,[dict(input='monthly_total_return'if sid.startswith('JKP')else'ret',actual_fields=['stocks.closeadj','stocks.date'])],source_entry=source)
+  if '市场量价四项真实计算中控验收_v1.json'in receipts:
+   if sid.endswith(':Price'):
+    g=group('Price_nominal','price','A_市场66与月窗组件_v8/Price_nominal_endpoint_v1');c=load(g['contract']['path'])
+    add(g,c['execution_version'],'NOMINAL_CLOSEUNADJ:'+c['packet']['sha256'],{},[dict(input=c['source_role'],actual_fields=['stocks.closeunadj'],binding=c['binding'])])
+   else:
+    g=group('Volume_HL','volume_hl','A_市场66与月窗组件_v8/local_volume_HL_project_v1');c=load(g['contract']['path']);g['operator']=pin(Path(g['folder'])/'components.py')
+    isvol=sid.endswith(':VolumeTrend');version=c['projects']['VolumeTrend'if isvol else'CS_HL']['name'];roles=[dict(input='vol',actual_fields=['stocks.volume'])]if isvol else[dict(input=f,actual_fields=['stocks.'+f])for f in ['high','low','close']]
+    add(g,version,version+':'+c['packet']['sha256'],{},roles)
+ # Preserve the already accepted C81 resolver as metadata, never relabel it as a math engine.
+ c81=NUM/'C81_当前调用与输入输出交接_v2/receipt_overlay_v2_1/interface.py'
+ cat=module('unified_C81_effective',c81).Catalog();allpins[str(c81)]=pin(c81)
+ for v in cat.variants.values():
+  sid=v['source_id'];rec=records[sid];basis='C81_PINNED_INPUT:'+digest(dict(prefix=v['input_prefix'],config=v['configuration']))
+  rec['routes'].append(dict(route_id=digest(v),project_version=v['implementation_version'],input_basis=basis,parameters=v['source_parameters'],variant_key=v['variant_key'],execution_state='METADATA_ONLY',kind='C81_metadata',group='C81_metadata',root_receipts=v['case_acceptance'],C81_effective_entry=pin(c81),C81_variant=v))
+ for rec in records.values():
+  states={x['execution_state']for x in rec['routes']}
+  if rec['accepted_case']:rec['execution_state']='EXECUTABLE_TESTED'if'EXECUTABLE_TESTED'in states else'ADAPTER_PENDING'if'ADAPTER_PENDING'in states else'METADATA_ONLY'
+ counts={k:sum(r['execution_state']==k for r in records.values())for k in ['HELD_UNACCEPTED','METADATA_ONLY','ADAPTER_PENDING','EXECUTABLE_TESTED']}
+ assert len(records)==533 and counts['HELD_UNACCEPTED']==48
+ out=dict(schema='STAGE6_EXACT533_ROUTE_PROJECTION_v1',coverage_pin=pin(cp),source_specs_reader=pin(reader),counts=counts,records=records,groups=groups,pins=list(allpins.values()),not_new_formula_acceptance=True)
+ (H/'registry.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n');print(counts)
+if __name__=='__main__':build()

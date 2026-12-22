@@ -1,0 +1,32 @@
+{
+  "archive_sha256": "f2cd9b50ab997963de63217cec9877e8f07f75a06527e1cf0e321104d9c48e5b",
+  "crc_ok": true,
+  "checks": [
+    {
+      "name": "核验交接.py",
+      "size_ok": true,
+      "sha256_ok": true
+    },
+    {
+      "name": "恢复交接.py",
+      "size_ok": true,
+      "sha256_ok": true
+    },
+    {
+      "name": "交接清单.json",
+      "size_ok": true,
+      "sha256_ok": true
+    },
+    {
+      "name": "文件差异.json",
+      "size_ok": true,
+      "sha256_ok": true
+    },
+    {
+      "name": "接手说明.txt",
+      "size_ok": true,
+      "sha256_ok": true
+    }
+  ],
+  "executed_archive_code": false
+}

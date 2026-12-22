@@ -1,0 +1,42 @@
+"""Exercise every currently implemented group against accepted REAL output artifacts."""
+from pathlib import Path
+from dataclasses import asdict
+from decimal import Decimal,localcontext
+import json,time,hashlib
+from api import Registry,calculate_batch
+H=Path(__file__).resolve().parent
+def main():
+ registry=Registry();capabilities={};outputs=[];receipts=[];errors=[];start=time.monotonic()
+ for group,g in registry.data['groups'].items():
+  calls=[]
+  for sid,record in registry.data['records'].items():
+   for route in record['routes']:
+    if route['group']==group:
+     calls.append(registry.call(sid,source_version=record['source_version'],project_version=route['project_version'],input_basis=route['input_basis'],parameters=route['parameters'],variant_key=route.get('variant_key')))
+  try:
+   actual,trace=calculate_batch(calls,registry=registry);folder=Path(g['folder']);finance=g['kind']=='finance'
+   expected=json.loads((folder/('raw_values.json'if finance else'raw_results.json')).read_text())
+   bykey={(x['source_id'],x['security_id']if finance else'SHARADAR:'+str(x['native_security_id'])):x for x in expected}
+   for r in actual:
+    e=bykey[r.source_id,r.security_id];v=e['raw_value']if finance else e['raw'];state=e['value_status']if finance else e['status']
+    assert r.value_status==state,(r.source_id,r.security_id,r.value_status,state)
+    assert (r.raw_value is None)==(v is None),(r.source_id,'NULL')
+    if v is not None:
+     with localcontext()as ctx:
+      ctx.prec=100;a=Decimal(str(r.raw_value));b=Decimal(str(v));tol=max(Decimal(1),abs(b))*Decimal('1e-58')if finance else Decimal('1e-12')+Decimal('1e-10')*abs(b);assert abs(a-b)<=tol,(r.source_id,a,b)
+    clock=e['latest_input_available_at']if finance else e.get('max_dependency_assumed_available')
+    if clock is not None:
+     from datetime import datetime
+     assert datetime.fromisoformat(r.latest_input_available_at)==datetime.fromisoformat(clock),(r.source_id,'CLOCK')
+   for r in actual:
+    assert r.input_manifest_hash==g['input_manifest_binding']['sha256']
+    if r.source_id=='JKP-EXT251:cash_conversion':assert r.unit_basis.startswith('days;')
+   capabilities[group]=dict(status='PASS',source_ids=sorted({x.source_id for x in actual}),calls=len(calls),rows=len(actual),guards=sum(len(t['guards'])for t in trace),reads=sum(len(t['reads'])for t in trace),input_manifest_sha256=g['input_manifest_binding']['sha256'],worker_sha256=hashlib.sha256((H/'worker.py').read_bytes()).hexdigest(),api_sha256=hashlib.sha256((H/'api.py').read_bytes()).hexdigest())
+   outputs += [asdict(x)for x in actual];receipts+=trace
+  except Exception as e:errors.append(dict(group=group,error=repr(e)));capabilities[group]=dict(status='FAILED',error=repr(e))
+  print(group,capabilities[group]['status'],flush=True)
+ (H/'capabilities.json').write_text(json.dumps(capabilities,ensure_ascii=False,indent=2)+'\n')
+ (H/'real_call_outputs.json').write_text(json.dumps(outputs,ensure_ascii=False,indent=2,default=str)+'\n')
+ (H/'real_call_receipts.json').write_text(json.dumps(receipts,ensure_ascii=False,indent=2)+'\n')
+ (H/'group_test_result.json').write_text(json.dumps(dict(status='PASS'if not errors else'ISSUES',groups=len(capabilities),passed=sum(c['status']=='PASS'for c in capabilities.values()),source_ids_executed=len({x['source_id']for x in outputs}),rows=len(outputs),errors=errors,seconds=time.monotonic()-start),ensure_ascii=False,indent=2)+'\n')
+if __name__=='__main__':main()

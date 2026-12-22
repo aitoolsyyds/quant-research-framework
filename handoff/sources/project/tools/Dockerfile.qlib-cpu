@@ -1,0 +1,11 @@
+FROM python:3.11-slim-bookworm
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential ca-certificates curl git libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN python -m pip install --no-cache-dir \
+    'pyqlib @ git+https://github.com/microsoft/qlib.git@da920b7f954f48ab1bb64117c976710de198373e' \
+    catboost xgboost tables
+RUN python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch
+WORKDIR /workspace/qlib

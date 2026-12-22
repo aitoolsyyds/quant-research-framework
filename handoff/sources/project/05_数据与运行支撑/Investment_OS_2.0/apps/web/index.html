@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Investment OS · 投资工作台</title><link rel="stylesheet" href="styles.css"></head>
+<body><aside class="sidebar"><a class="brand" href="#overview"><span class="brand-icon">i<span>↗</span></span><div>Investment<span>OS 2.0 / PERSONAL WORKSPACE</span></div></a><div class="workspace"><span class="avatar">Q</span><div>个人投资空间<small>本地量化研究</small></div><span class="chevron">⌄</span></div><div class="nav-label">WORKSPACE / 工作空间</div><nav id="navigation" aria-label="主要导航"></nav><div class="side-footer"><div class="local-dot"><i></i> 本机工作台已打开</div><p>本机工作台</p><div class="user"><span class="avatar">Q</span><div>QIANYUN<small>个人投资工作台</small></div><span>⚙</span></div></div></aside><div class="shell"><header><div class="breadcrumb">工作空间 <span>/</span> <b id="crumb">总览</b></div><div class="header-right"><span class="demo-badge"><i></i> 只读审阅</span><button class="icon-button" id="help" aria-label="工作台帮助">?</button><span class="avatar small">Q</span></div></header><main id="content"></main><footer>Investment OS 2.0 <span>研究有依据 · 决策有边界 · 结果可追溯</span><span>仅显示有来源的记录</span></footer></div><dialog id="task-dialog"><form id="task-form"><div class="dialog-head"><h2>新建研究任务</h2><button type="button" class="icon-button" id="close-dialog" aria-label="关闭">×</button></div><p class="muted">将投资想法放入研究队列。任务仅保存在当前浏览器。</p><label>研究主题<input name="title" required maxlength="100" placeholder="例如：实际利率变化与黄金 ETF 表现"></label><label>研究路径<select name="path"><option>宏观与大类资产</option><option>行业与产业</option><option>公司基本面</option><option>量化因子</option><option>个人策略</option></select></label><label>研究问题<textarea name="question" required maxlength="1000" rows="3" placeholder="写下你希望验证的判断，以及可能推翻它的条件"></textarea></label><div class="dialog-actions"><button type="button" class="button" id="cancel-dialog">取消</button><button class="button primary">保存研究草案</button></div></form></dialog><dialog id="detail-dialog"><div id="detail-content"></div><button class="button" id="close-detail">关闭</button></dialog><div id="toast" role="status"></div><script src="vendor/echarts-6.1.0/echarts.common.min.js"></script><script src="workspace.js"></script><link rel="stylesheet" href="research/theme.css"><link rel="stylesheet" href="research/desk.css"><template id="portal">
+<div role="main" hidden id="selection" aria-label="澜川选股观察"></div><a class="skip" href="#main">跳到主要内容</a>
+<div class="app" id="adminShell" hidden>
+  <aside class="rail" id="rail" aria-label="站点导航">
+    <div class="brand"><b>澜川研究台</b><span>Admin · 研究管理</span></div>
+    <button id="dismiss" class="btn small menu-btn">收起菜单</button>
+    <div id="nav"><nav aria-label="主要导航" id="navigation"></nav></div>
+    <div class="rail-foot"><a href="#selection">查看选股首页 →</a><strong>本机 · T7</strong><p>仅供研究，正式计算与交易暂停。</p></div>
+  </aside>
+  <div class="wrap">
+    <header class="top">
+      <button class="btn menu-btn" id="menuBtn" aria-controls="rail" aria-expanded="false">菜单</button>
+      <div class="top-title"><p class="crumb" id="crumb">投资工作空间</p><h1 id="pageTitle">工作台总览</h1></div>
+      <div class="top-right"><span class="session"><i></i><span id="sessionLabel">只读核对</span></span>
+        <span class="badge warn" id="trialLabel">07T 试排 · C 级</span><button class="btn small" id="info">数据与口径</button></div>
+    </header>
+    <nav class="chain" id="boards" aria-label="切换研究榜单"></nav>
+    <p id="fallback">请在浏览器中打开本机主 Portal 以查看交互图表。</p>
+<main id="main" tabindex="-1"><div id="unavailable" role="status"></div><section id="pageHelp" aria-label="本页使用说明"></section><div id="overview"></div>
+<section id="child" hidden>
+<div id="toolsIntro"></div>
+<div class="layout">
+<section class="panel">
+<div class="tools">
+  <div class="row"><h2 id="title"></h2><span id="day"></span></div>
+  <p id="desc"></p>
+  <div class="row filters">
+    <div id="views" role="group" aria-label="查看范围"></div>
+    <label class="search"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" autocomplete="off" id="query" aria-label="搜索本榜全池" placeholder="全池搜索代码或名称"></label>
+  </div>
+</div>
+<div class="scroll" id="scroll">
+<table><thead><tr><th>名次</th><th>证券</th><th>得分</th><th id="metric"></th><th>波动参考</th><th>目录</th></tr></thead><tbody id="rows"></tbody></table>
+<div id="empty" hidden>没有匹配的证券。<button id="reset">清除筛选</button></div>
+</div>
+<div class="row foot"><span id="total" aria-live="polite"></span><button id="prev" class="right">上一页</button><button id="next">下一页</button></div>
+</section>
+<aside id="detail" class="panel" aria-label="个股详情"></aside>
+</div>
+</section>
+<section id="business" hidden></section>
+<dialog id="sources" aria-labelledby="sourceTitle"><div class="row"><h2 id="sourceTitle">数据与口径</h2><button class="right" id="close">关闭</button></div><div id="sourceBody"></div></dialog>
+
+<details id="guide" class="panel"><summary>本页功能与验收</summary><section></section></details><details id="formal" class="panel" hidden><summary>只读记录 · 按运行与账户核对</summary><div id="content"></div></details>
+</main><footer class="foot">Investment OS 2.0　/　研究快照 · 得分不代表预期收益，目录状态不能证明可交易。</footer></div></div></template><script src="research/studies.js"></script><script src="research/records.js"></script><script src="research/discovery.js"></script><script src="research/catalogue.js"></script><script src="research/policy.js"></script><script src="research/filings.js"></script><script src="research/quality.js"></script><script src="research/jobreview.js"></script><script src="research/drafts.js"></script><script src="research/precheck.js"></script><script src="research/transfer.js"></script><script src="research/operations.js"></script><script src="research/desk.js"></script><script src="research/review.js"></script><script src="research/allocation.js"></script><script src="research/performance.js"></script><script src="research/method.js"></script><script src="research/exposure.js"></script><script src="research/ledger.js"></script><script src="research/evidence.js"></script><script src="research/selection.js"></script><script src="research/page-help.js"></script><script src="research/home.js"></script><script src="app.js"></script></body></html>

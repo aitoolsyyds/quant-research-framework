@@ -1,0 +1,502 @@
+"""Thin A69 engine caller with native-local data and direct A71/A72 encoding."""
+import argparse
+import fcntl
+from collections import Counter
+from contextlib import ExitStack, contextmanager
+from datetime import date, datetime
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+import time
+import traceback
+from uuid import uuid4
+
+import pyarrow as pa
+import pyarrow.compute as pc
+import pyarrow.parquet as pq
+
+from prepare_bucket import (A69, A71, A72, CAP, CTL, END, H, P, QUAL_SHA, STALL, Inputs,
+                            canonical, frozen_context, module, need, persist, pin, rss, save, sha, space, stat, sync)
+
+PROFILE='A73_C79_BUCKET08_COMPLETE_2010_NEXT_CLOSE_PLUS_ONE_V1'
+CALC_ART='ARTIFICIAL_NATIVE_SHAPE'
+OWNED_FOOTER_CAP=2*1024*1024
+
+
+def verified_small(rx,item):
+    return rx.json(Path(item['path']),item)
+
+
+def rows_key(r):
+    return r['period_id'],r['native_security_id'],r['source_id'],r['component_id']
+
+
+def check_table(p,b,tdna):
+    need(len(b)==tdna['bytes'] and sha(b)==tdna['sha256'],'OWNED_PART_BYTE_PIN:'+str(p))
+    return pq.ParquetFile(pa.BufferReader(b)).read(use_threads=False)
+
+
+def expiry(days,cap):
+    latest=pa.scalar(date.fromisoformat(cap),pa.date32())
+    return pc.fill_null(pc.less_equal(days,latest),False)
+
+
+def staged_phase_axis(plan):
+    scope=plan['exact_scope']
+    compare=lambda p,n:[(p,n,s,'raw') for s in scope['source_ids']]
+    allkeys=sorted(k for month,ns in scope['membership'].items() for n in ns for k in compare(month,n))
+    need(len(allkeys)==len(set(allkeys))==scope['keys'] and sha(canonical(allkeys))==scope['canonical_keys_sha256'],
+         'WHOLE_BOUND_SCOPE_AXIS')
+    ids=set(scope['native_ids'])
+    need(ids=={n for _,n,_,_ in allkeys} and len(ids)==len(scope['native_ids']),'WHOLE_BOUND_NATIVE_AXIS')
+    observed=set()
+    for label,phase in plan['phase_keys'].items():
+        phase_keys=set()
+        for idx,node in enumerate(phase['microbatches'],1):
+            expected={k for k in allkeys if k[0] in phase['periods'] and k[1] in node['native_ids']}
+            need(len(expected)==node['keys']<=2048 and node['sequence']==idx and
+                 sha(canonical(sorted(expected)))==node['expected_canonical_key_sha256'] and
+                 not phase_keys.intersection(expected),'BOUND_SUBGROUP_KEY_AXIS')
+            phase_keys.update(expected)
+        need(len(phase_keys)==phase['keys'] and sha(canonical(sorted(phase_keys)))==phase['key_sha256']
+             and not observed.intersection(phase_keys),'EXACT_PHASE_KEYS')
+        observed.update(phase_keys)
+    need(observed==set(allkeys) and set(plan['phase_keys'])=={'H1','H2'},'FULL_YEAR_PHASE_UNION')
+    return allkeys
+
+
+class PreparedCache:
+    def __init__(self,rx,c,p,schema,complete,index,owned_root=STALL/'parts'):
+        self.rx,self.c,self.p,self.schema,self.complete,self.index=rx,c,p,schema,complete,index
+        self.owned_root=owned_root
+        self.rows_read=0
+        self.cache_decode_bytes=0
+        self.cache_physical_events=[]
+        self.wanted={str(v['facts']['path']):v['facts'] for v in complete['source_groups']}
+        self.encoded_bytes=0
+        self.handles={}
+        self.stack=ExitStack()
+
+    def owned_file(self,path,before):
+        entry=self.handles.get(path)
+        if entry is not None:
+            need(entry['stat']==before,'OWNED_CACHE_CHANGED_ACROSS_USE')
+            return entry,0
+        f=self.stack.enter_context(path.open('rb',buffering=0))
+        st=os.fstat(f.fileno())
+        need((st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns)==before,'OWNED_CACHE_IDENTITY_ON_OPEN')
+        m=self.c.RangeFile(f,before[2],OWNED_FOOTER_CAP,CAP['encoded_plus_arrow'])
+        md,footer=self.c.parquet_footer(m)
+        need(md.schema.to_arrow_schema().equals(self.schema,check_metadata=True),'OWNED_CACHE_FOOTER_SCHEMA')
+        pf=pq.ParquetFile(pa.PythonFile(m,mode='r'),metadata=md,pre_buffer=False)
+        self.stack.callback(pf.close)
+        entry=dict(file=pf,metadata=md,footer=footer,meter=m,stat=before)
+        self.handles[path]=entry
+        got=m.counts['footer']
+        self.encoded_bytes+=got
+        return entry,got
+
+    def close(self):
+        self.stack.close()
+
+    def native(self,n,cap):
+        clips=[]
+        refs=self.index['observations'][str(n)]['windows']
+        need(len(refs)==len({(r['path'],r['cache_row_group']) for r in refs}),'REPEATED_NATIVE_RG_INDEX')
+        for ref in refs:
+            if ref['day_start']>cap:
+                continue
+            path=Path(ref['path'])
+            binding=self.wanted.get(str(path))
+            need(binding is not None and path.is_relative_to(self.owned_root) and path.resolve()==path,'OWNED_ONLY_NATIVE_READ')
+            before=stat(path)
+            need(before[2]==binding['bytes'] and ref['part_sha256']==binding['sha256'],'OWNED_PART_IDENTITY')
+            g=ref['cache_row_group']
+            handle,footer_bytes=self.owned_file(path,before)
+            meter=handle['meter']
+            actual=handle['metadata'].row_group(g)
+            ranges=[self.c.chunk(actual,k,i,handle['footer'])[:2] for i,k in enumerate(self.schema.names)]
+            meter.enable_body(ranges)
+            prev=meter.counts['body']
+            part=handle['file'].read_row_group(g,use_threads=False)
+            body_bytes=meter.counts['body']-prev
+            need(body_bytes==sum(b-a for a,b in ranges),'NATIVE_LOCAL_COLUMN_BYTES')
+            self.encoded_bytes+=body_bytes
+            need(stat(path)==before and part.schema.equals(self.schema) and len(part)==ref['rows']
+                 and self.p.exact_hash(part)==ref['hash'],'EXACT_OWNED_NATIVE_ARROWS')
+            need(set(part['native_security_id'].to_pylist())=={n},'UNRELATED_NATIVE_IN_OWNED_GROUP')
+            self.rows_read+=len(part)
+            self.cache_decode_bytes+=part.nbytes
+            clipped=part.filter(expiry(part['date'],cap))
+            self.cache_physical_events.append(dict(path=str(path),cache_rg=ref['cache_row_group'],observed_rows=len(part),
+                                          selected_rows=len(clipped),excluded_after_native_cap=len(part)-len(clipped),
+                                          bytes_arrow=part.nbytes,encoded_body_bytes=body_bytes,
+                                          footer_bytes=footer_bytes,logical_hash=ref['hash']))
+            need(self.cache_decode_bytes+self.encoded_bytes<=CAP['encoded_plus_arrow'],'OWNED_NATIVE_ARROW_DECODE_BUDGET')
+            clips.append(clipped)
+        t=pa.concat_tables(clips).sort_by([('date','ascending')]) if clips else pa.Table.from_batches([],schema=self.schema)
+        need(len(t)<=7400 and len(set(t['date'].to_pylist()))==len(t),'UNIQUE_DATED_NATIVE_HISTORY')
+        return t.select(self.p.SCHEMA.names)
+
+
+def native_coords(table):
+    names=('source_namespace_id','carrier_physical_ordinal','source_row_id','native_security_id','date','assumed_available_at')
+    grid=table.select(names)
+    cols=[grid[k].to_pylist() if j<4 else pc.cast(grid[k],pa.int32() if j==4 else pa.int64()).to_pylist()
+          for j,k in enumerate(names)]
+    return list(zip(*cols,strict=True))
+
+
+def settings_from_A72(rx):
+    rt=json.loads(rx.member(A72,'variant_v1/runtime.json'))
+    need(rt['status']=='EXACT_A70_WIRE_RECONSTRUCTED_FROM_SELECTED_A72_PARQUET_ENCODINGS','A72_CODEC_STATUS')
+    return {'coordinates':rt['active_bundle']['coordinates']['settings'],
+            'paths':rt['active_bundle']['2010']['paths']['settings'],
+            'dictionaries':rt['active_bundle']['2010']['dictionaries']['settings']}
+
+
+def write_table(codec,a72,kind,table,target,opts):
+    choice=opts.get(kind,dict(level=6,dictionary=kind in ('facts','dictionaries')))
+    kwargs=dict(compression='zstd',compression_level=choice['level'],use_dictionary=choice['dictionary'],
+                row_group_size=32768,write_statistics=kind in ('coordinates','facts'))
+    if 'column_encoding' in choice:
+        kwargs['column_encoding']=choice['column_encoding']
+    sink=pa.BufferOutputStream()
+    pq.write_table(table,sink,**kwargs)
+    bb=sink.getvalue().to_pybytes()
+    persist(target,bb)
+    receipt=pin(target,bb)
+    back=check_table(target,target.read_bytes(),receipt)
+    need(back.schema.equals(codec.SCHEMAS[kind],check_metadata=True) and a72.exact_table(table,back),
+         'DIRECT_CODEC_PHYSICAL_ROUNDTRIP')
+    return receipt,back
+
+
+class LocalCodec:
+    def __init__(self,rx,root,codec,a72,geo,opts):
+        self.rx,self.root,self.codec,self.a72,self.geo,self.opts=rx,root,codec,a72,geo,opts
+        self.dir=root/'native_coordinates'
+        self.dir.mkdir(exist_ok=True)
+        # Reuse frozen A66 Intern and delta through the A71 side-effect-free loader.
+        base=rx.import_member('_a73_a71_runtime',A71,'run_codec.py')
+        self.reuse=base.load_reuse(rx,rx.mapping(P/'A_正式月度61网格与列式原型_v66'))
+
+    def sidecar(self,n,table):
+        c=self.codec
+        tuples=native_coords(table)
+        keys=[(ns,co) for ns,co,*x in tuples]
+        need(len(set(keys))==len(keys) and all(ns==1 for ns,co in keys),'EXACT_BUCKET08_NAMESPACE_ONE')
+        rows=[dict(zip(c.CARRIER_NAMES,values,strict=True)) for values in tuples]
+        path=self.dir/f'{n}.parquet'
+        marker=path.with_suffix('.json')
+        t=pa.Table.from_pylist(rows,schema=c.SCHEMAS['coordinates'])
+        if marker.exists():
+            bound=json.loads(marker.read_bytes())
+            existing=check_table(path,path.read_bytes(),bound)
+            need(self.a72.exact_table(t,existing),'NATIVE_SHARED_COORDINATES_CHANGED')
+        else:
+            need(not path.exists(),'UNCOMMITTED_NATIVE_COORDINATE_CANDIDATE')
+            bound,_=write_table(c,self.a72,'coordinates',t,path,self.opts)
+            save(marker,bound)
+        return bound,rows
+
+    def pack(self,codec,folder,producer,geom,sidecars):
+        # Consume objects directly. Canonical JSON exists only one row at a time for SHA.
+        enc=codec.Encoder(self.reuse,geom)
+        h=sha256()
+        keyset=set()
+        statuses=Counter()
+        for row in producer:
+            k=rows_key(row)
+            need(k not in keyset,'DIRECT_ENCODE_DUPLICATE_KEY')
+            keyset.add(k)
+            statuses[row['state']]+=1
+            h.update(canonical(row)+b'\n')
+            enc.add(row)
+        result={}
+        decoded={}
+        for kind,rows in enc.tables():
+            if kind=='coordinates':
+                # Native-local coordinate parts are already immutable; do not duplicate them by phase.
+                continue
+            t=pa.Table.from_pylist(rows,schema=codec.SCHEMAS[kind])
+            result[kind],back=write_table(codec,self.a72,kind,t,folder/(kind+'.parquet'),self.opts)
+            decoded[kind]=back.to_pylist()
+        del enc
+        d=codec.Decoder(dict(coordinates=sidecars,**decoded),self.geo)
+        wire=sha256();cp_keys=set()
+        try:
+            for row in d.rows():
+                cp_keys.add(rows_key(row))
+                wire.update(canonical(row)+b'\n')
+        finally:
+            d.path.cache_clear(); d.graph.cache_clear();d.state_list.cache_clear()
+        need(cp_keys==keyset and h.hexdigest()==wire.hexdigest(),'DIRECT_CODEC_COMPLETE_WIRE_MISMATCH')
+        a=dict(files=result,plain_sha256=wire.hexdigest(),key_sha256=sha(canonical(sorted(cp_keys))),
+               keys=len(cp_keys),states=dict(statuses),complete_wire_match=True)
+        return a
+
+
+def future_release(rx,path):
+    need(path is not None and path.resolve()==path and path.parent==CTL and path.suffix=='.json' and
+         len(os.environ.get('A73_FIRST_YEAR_RELEASE_SHA256',''))==64,
+         'REAL_FIRST_BUCKET_FORMULA_RELEASE_PENDING')
+    release=rx.json(path,os.environ['A73_FIRST_YEAR_RELEASE_SHA256'])
+    need(release.get('profile')==PROFILE and release.get('real_factor_execution_released') is True and
+         release.get('expected_keys')==36844 and release.get('c79_key_sha256')==QUAL_SHA and
+         all(type(release.get(k))is str and len(release[k])==64 for k in (
+             'input_manifest_sha256','independent_input_acceptance_sha256','independent_expectations_sha256')),
+         'REAL_FIRST_BUCKET_FORMULA_RELEASE_PENDING')
+    return release
+
+
+def real_packet(rx,release,c,p,schema,engine):
+    manifest=rx.json(H/'INPUT_DATA_MANIFEST.json',release['input_manifest_sha256'])
+    complete=verified_small(rx,manifest['input_complete'])
+    ctr={Path(item['path']).name:item for item in complete['controls']}
+    index=verified_small(rx,ctr['native_index.json'])
+    cache=PreparedCache(rx,c,p,schema,complete,index)
+    refs={fn:rx.read(Path(item['path']),item,'references') for fn,item in complete['public_references'].items()}
+    sessions,ref=engine.references(refs,{fn:{k:item[k] for k in ('bytes','sha256')}
+                      for fn,item in complete['public_references'].items()})
+    geo=json.loads(rx.member(A71,'pilot_v1/format_contract.json'))
+    get=lambda g:dict(start=g[0],rows=g[1])
+    need({f'1:{j}':get(g) for j,g in enumerate(geo['carrier_ranges']['1'])}==index['source_carriers'],
+         'SAME_TYPED_CARRIER_FILE_AS_A71')
+    ns=dict(carriers=index['source_carriers'],overlay_ids=[],overlay_tickers={},separation={})
+    return cache,sessions,ref,geo,ns,dict(input_run=complete['run_id'],
+           approval=release['input_manifest_sha256'],independent_QA=release['independent_input_acceptance_sha256'],
+           independent_oracle=release['independent_expectations_sha256'])
+
+
+def verify_commit(d,identity,node):
+    c=json.loads((d/'commit.json').read_bytes())
+    need(c['identity']==identity and c['keys']==node['keys'] and c['key_sha256']==node['expected_canonical_key_sha256'],
+         'COMMITTED_MICROBATCH_IDENTITY')
+    for expected in [*c['files'].values(),*c['coordinate_pins']]:
+        q=Path(expected['path'])
+        if q.parent!=d:
+            q=d.parent.parent/'native_coordinates'/q.name
+        need(q.stat().st_size==expected['bytes'] and sha(q.read_bytes())==expected['sha256'],'COMMITTED_MICROBATCH_FILE_PIN')
+    return c
+
+
+def concrete_target(scope,n,month):
+    clock=scope['scheduled_clocks'][month]
+    return dict(period_id=month,score_at=clock['signal_available_at'],
+                qualification_model_clock=clock['qualification_model_clock'],
+                observation_end=clock['observation_endpoint'],native_security_id=n)
+
+
+def decoded_microbatch(codec,folder,commit,geo):
+    """One owned microbatch plus just its referenced native coordinate sidecars."""
+    data={}
+    for kind,ref in commit['files'].items():
+        path=Path(ref['path'])
+        need(path.parent==folder and path.name==kind+'.parquet','EXACT_COMMITTED_PART_PATH')
+        table=check_table(path,path.read_bytes(),ref)
+        need(table.schema.equals(codec.SCHEMAS[kind]),'COMMITTED_CODEC_SCHEMA')
+        data[kind]=table.to_pylist()
+    coordinates=[]
+    for ref in commit['coordinate_pins']:
+        path=Path(ref['path'])
+        need(path.parent==folder.parent.parent/'native_coordinates','LOCAL_NATIVE_SIDECAR_PATH')
+        table=check_table(path,path.read_bytes(),ref)
+        need(table.schema.equals(codec.SCHEMAS['coordinates']),'COMMITTED_COORDINATE_SCHEMA')
+        coordinates.extend(table.to_pylist())
+    d=codec.Decoder(dict(coordinates=coordinates,**data),geo)
+    try:
+        yield from d.rows()
+    finally:
+        d.graph.cache_clear();d.path.cache_clear();d.state_list.cache_clear()
+
+
+def comparison_projection(row):
+    """Comparable against A70 January; omit only known scope/whole-context digests."""
+    exact=('period_id','native_security_id','source_id','component_id','raw_kind','state','unit_basis',
+           'source_version','project_version','parameters','signal_available_at','latest_input_available_at',
+           'observation_endpoint','dependency_locators','physical_month_dependencies','dependency_states',
+           'actual_published_at','actual_available_at','reason','known_null_reason','held_reasons')
+    return dict({k:row[k] for k in exact if k in row},raw_bits=(
+         None if row['raw_value'] is None else __import__('struct').pack('>d',row['raw_value']).hex()))
+
+
+def run_phase(root,phase,rx,engine,plan,cache,session,refs,geo,ns,parent):
+    started=time.monotonic()
+    allkeys=staged_phase_axis(plan)
+    scope=plan['exact_scope']
+    codes={n:sha((H/n).read_bytes()) for n in ('thinrunner.py','prepare_bucket.py')}
+    identity=sha(canonical(dict(profile=PROFILE,calculation=engine.bindings,parent=parent,
+       codes=codes,axis=scope['canonical_keys_sha256'],target_key_count=len(allkeys))))
+    d0=root/('baseline' if phase=='baseline' else 'committed')
+    d0.mkdir(exist_ok=True)
+    codec=rx.import_member('codec',A71,'codec.py')
+    a72=rx.import_member('_a73_a72_physical',A72,'optimize.py')
+    local=LocalCodec(rx,root,codec,a72,geo,settings_from_A72(rx))
+    if phase=='H2':
+        for node in plan['phase_keys']['H1']['microbatches']:
+            verify_commit(d0/f'H1_{node["sequence"]:02d}',identity,node)
+    schedule=['H1','H2'] if phase=='baseline' else [phase]
+    counts=Counter()
+    source_max={n:max(scope['scheduled_clocks'][p]['observation_endpoint']
+                      for p,ids in scope['membership'].items() if n in ids) for n in scope['native_ids']}
+    for label in schedule:
+        for node in plan['phase_keys'][label]['microbatches']:
+            tag=f'{label}_{node["sequence"]:02d}'
+            final=d0/tag
+            if final.exists():
+                old=verify_commit(final,identity,node)
+                counts['skipped_existing_keys']+=old['keys']
+                continue
+            temp=root/(tag+'_pending_'+uuid4().hex)
+            temp.mkdir()
+            selected={}
+            local_rows=[]
+            coord_pins=[]
+            for n in node['native_ids']:
+                t=cache.native(n,source_max[n])
+                need(len(t)<=7400 and all(d.isoformat()<=source_max[n] for d in t['date'].to_pylist()),
+                     'C79_PER_NATIVE_PREFIX_BOUNDS')
+                p,coordinates=local.sidecar(n,t)
+                local_rows.extend(coordinates)
+                coord_pins.append(p)
+                selected[n]=t
+            by_coord={(r['namespace'],r['carrier']):tuple(r[x] for x in codec.CARRIER_NAMES[2:]) for r in local_rows}
+            need(len(by_coord)==len(local_rows),'SUBGROUP_LOCAL_COORDINATE_DUPLICATE')
+            geometry=codec.Geometry(geo,by_coord)
+            def stream():
+                for n,t in selected.items():
+                    periods=[m for m in plan['phase_keys'][label]['periods'] if n in scope['membership'][m]]
+                    targets=[concrete_target(scope,n,m) for m in periods]
+                    counts['engine_native_calls']+=1
+                    for row in engine.calculate(n,t,session,refs,ns,targets,identity):
+                        row['kernel_scope_profile']=row['scope_profile']
+                        row['scope_profile']=PROFILE
+                        yield row
+            packed=local.pack(codec,temp,stream(),geometry,local_rows)
+            need(packed['keys']==node['keys'] and packed['key_sha256']==node['expected_canonical_key_sha256'],'EACH_C79_MICROBATCH_KEYS')
+            # Make committed directory paths describe their final immutable location.
+            for f in packed['files'].values():
+                f['path']=str(final/Path(f['path']).name)
+            packed.update(identity=identity,coordinate_pins=coord_pins,phase=label,part=tag,
+                          result_origin=engine.origin,no_intermediate_gzip=True)
+            save(temp/'commit.json',packed)
+            os.rename(temp,final)
+            sync(d0)
+            counts['new_keys']+=packed['keys']
+            print(json.dumps(dict(stage='A73_MICROBATCH_COMMITTED',pid=os.getpid(),phase=label,part=tag,
+                keys=packed['keys'],scope=identity,physical_codec=True)),flush=True)
+    result=dict(identity=identity,phase=phase,pid=os.getpid(),origin=engine.origin,counts=counts,
+                original_quote_opens=0,reference_cache_bytes=rx.count['references'],control_bytes=rx.count['control'],
+                owned_native_events=cache.cache_physical_events,owned_cache_arrow_bytes=cache.cache_decode_bytes,
+                owned_cache_encoded_bytes=getattr(cache,'encoded_bytes',None),
+                emitted_intermediate_gzip=0,peak_rss_bytes=rss(),wall_s=time.monotonic()-started)
+    save(root/f'invocation_{phase}_{os.getpid()}.json',result)
+    print(json.dumps(dict(stage='A73_THIN_INVOCATION_DONE',pid=os.getpid(),identity=identity,
+                          phase=phase,counts=counts,real=engine.origin=='REAL')),flush=True)
+    return result
+
+
+@contextmanager
+def exclusive(root):
+    root.mkdir(exist_ok=True)
+    with (root/'run.lock').open('a+b') as f:
+        fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        try:
+            yield
+        finally:
+            fcntl.flock(f,fcntl.LOCK_UN)
+
+
+def observe_io(rx,root,real):
+    """Audit project interactions in this process; also catch pinned framework direct opens."""
+    board=P.parents[1]
+    runtime=P.parent/'阶段5顺序数据验收/B_全局清洗底座/engine_comparison_v1/runtime'
+    trace=[]
+    totals=Counter()
+    def audit(event,args):
+        if event!='open' or not isinstance(args[0],(str,bytes,os.PathLike)):
+            return
+        file=Path(os.fsdecode(args[0])).absolute()
+        if not file.is_relative_to(board):
+            return
+        if args[2]&(os.O_CREAT|os.O_WRONLY|os.O_TRUNC|os.O_RDWR):
+            need(file.is_relative_to(root),'WRITE_OUTSIDE_THIN_RUN_DIRECTORY')
+            return
+        if file.is_relative_to(root):
+            return
+        if file in rx.plans:
+            role=rx.plans[file][2]
+        elif file.is_relative_to(runtime) and file.suffix in ('.py','.pyc','.so'):
+            role='control'
+        elif file.parent==H and file.suffix=='.py':
+            role='control'
+        elif real and file.parent==STALL/'parts' and file.name.startswith('source_rg'):
+            role='A73_OWNED_NATIVE_PART'
+        else:
+            raise ValueError('OUT_OF_SCOPE_THIN_OPEN:'+str(file))
+        need(real or role=='control','ARTIFICIAL_SCOPE_DENIES_REAL_PAYLOAD')
+        size=file.stat().st_size
+        if role=='control':
+            totals[role]+=size
+            need(totals[role]<=CAP['control'],'THIN_CONTROL_CAP')
+        trace.append(dict(path=str(file),role=role))
+    sys.addaudithook(audit)
+    return trace,totals
+
+
+def main():
+    ap=argparse.ArgumentParser()
+    mode=ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--artificial',action='store_true')
+    mode.add_argument('--real',action='store_true')
+    ap.add_argument('--run-dir',type=Path,required=True)
+    ap.add_argument('--phase',choices=['H1','H2','baseline'],required=True)
+    ap.add_argument('--release',type=Path)
+    args=ap.parse_args()
+    d=args.run_dir.resolve()
+    need(d.parent==H and d.name.startswith('run_') and
+           (args.real or args.release is None),'EXCLUSIVE_THIN_RUN_PATH')
+    need(shutil.disk_usage(H).free>=CAP['disk']+CAP['output'],'THIN_INITIAL_DISK_CAPACITY')
+    pa.set_cpu_count(2);pa.set_io_thread_count(2)
+    with exclusive(d):
+        rx=Inputs()
+        trace,tot=observe_io(rx,d,args.real)
+        cache=None
+        try:
+            if args.real:
+                release=future_release(rx,args.release)
+                need(args.phase!='baseline' or release.get('baseline_comparison_released') is True,
+                     'EXPLICIT_BASELINE_SCOPE_RELEASE_REQUIRED')
+            _,c,p,_,_,schema=frozen_context(rx)
+            supply=rx.import_member('_a73_a69_engine',A69,'supply.py')
+            engine=supply.Engine(rx,'REAL' if args.real else CALC_ART)
+            if args.real:
+                plan=json.loads(rx.member(A72,'first_bucketyear_thinrunner_plan.json'))
+                need(plan['exact_scope']['keys']==36844 and plan['exact_scope']['canonical_keys_sha256']==QUAL_SHA and
+                     set(plan['exact_scope']['source_ids'])==set(engine.catalog),'EXACT_REAL_MONTH61_AXIS')
+                cache,ss,refs,geo,ns,parent=real_packet(rx,release,c,p,schema,engine)
+            else:
+                f=H/'fixture.py'
+                # No Python bytecode search in a sibling/task directory.
+                fixture=module('_a73_fixture',f,f.read_bytes())
+                plan,cache,ss,refs,geo,ns,parent=fixture.packet(d,rx,c,p,schema,engine,PreparedCache)
+            out=run_phase(d,args.phase,rx,engine,plan,cache,ss,refs,geo,ns,parent)
+            save(d/f'io_{args.phase}_{os.getpid()}.json',dict(paths=trace,control_bytes_actual_audit=tot['control'],
+                   native_origin=engine.origin,formula_native_calls=out['counts'].get('engine_native_calls',0),raw_source_opens=0))
+        except BaseException:
+            save(d/('failed_'+args.phase+'_'+uuid4().hex+'.json'),
+                 dict(pid=os.getpid(),read_control_events=trace,traceback=traceback.format_exc(),
+                      authorized_mode='REAL_RELEASE_REQUIRED' if args.real else 'ARTIFICIAL',
+                      source_quotes_reopened=0))
+            raise
+        finally:
+            if cache is not None:
+                cache.close()
+
+
+if __name__=='__main__':
+    main()

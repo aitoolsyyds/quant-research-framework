@@ -1,0 +1,24 @@
+import ast,hashlib,json
+from pathlib import Path
+from datetime import datetime,timezone
+import pyarrow.parquet as pq
+P=Path(__file__).resolve().parent
+
+def bind(p):
+ p=Path(p);return {'path':str(p.resolve()),'bytes':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()}
+def write(n,d):(P/n).write_text(json.dumps(d,ensure_ascii=False,indent=2)+'\n')
+def main():
+ fields=json.loads((P/'field_contracts_176.json').read_text())['fields'];table=json.loads((P/'table_contracts.json').read_text());summary=json.loads((P/'coverage_and_reuse_summary.json').read_text());checks=json.loads((P/'self_checks.json').read_text());inputs=json.loads((P/'input_manifest.json').read_text())
+ assert len(fields)==len({(r['table'],r['field'])for r in fields})==176 and checks['status']=='PASS' and checks['count']==19
+ assert all(bind(x['path'])==x for x in inputs['bindings'])
+ for t,e in table['source_footer_evidence'].items():
+  p=Path(e['path']);f=pq.ParquetFile(p)
+  assert p.stat().st_size==e['bytes'] and p.stat().st_mtime_ns==e['mtime_ns'] and f.metadata.num_rows==e['rows'] and f.num_row_groups==e['row_groups']
+  assert [{'name':n,'physical_type':str(f.schema_arrow.field(n).type)}for n in f.schema.names]==e['fields']
+ for p in P.glob('*.py'):ast.parse(p.read_text())
+ for p in P.glob('*.json'):json.loads(p.read_text())
+ write('delivery_receipt.json',{'version':'D.global-financial-holdings-domain.1','status':'PASS_DOMAIN_CONTRACT_COVERAGE_SCOPE_WAIT_B_COMMON_ADOPTION_AND_CONTROLLER','at_utc':datetime.now(timezone.utc).isoformat(),'commands':[{'command':f'.venv-qlib/bin/python -B {P}/build_contracts.py','exit_code':0,'static_metadata_checks':19,'fields':176},{'command':'Local HTMLParser read ofexistingofficial holdings-investor source doc and dictionary fndunits row','exit_code':0,'result':'field codeFND andpublic labelFund versus preferred-wordingdescription conflict recorded'},{'command':f'.venv-qlib/bin/python -B {P}/finalize.py','exit_code':0,'readback':'all JSON/Python parsed, exact176unique fields,19checks, smallinputhashes and4actual sourcefooters unchanged'}],'actual_source_materialization':'Four audited source-stringparquets already exist; no newtyped fulltable written','normalization_states':summary['field_normalization_states'],'numeric_QC_scope':summary['existing_numeric_QC_fields_by_table'],'numeric_QC_uncovered':summary['numeric_QC_uncovered_fields_by_table'],'source_data_batches_read':0,'new_full_source_scans':0,'large_source_hashes_recomputed':0,'new_factor_or_returns':False,'external_models_or_network':False,'background_jobs_started':0,'prior_seven_review':'Original separate package and itsunverified scope issues preserved; manifest bound asreadonlyinput; this176fieldtask neither closes nor overwrites it','B_adoption':'PENDING_NOT_OBSERVED_OR_CLAIMED','formal_record':'This persistent domain technical evidence bundle only; project formalstate/control ledger remains controller-owned; rotating rawtelemetry not evidence soleholder','next':'Wait controller independent acceptance and B commonprotocol binding; no selfauthorizedstage6'})
+ write('change_log.json',{'authorization':'controller new same-stage176fielddomaincontract delegation after7-itemreview delivered; onlyD_全局财报持仓合同 writes','entries':[{'at_utc':datetime.now(timezone.utc).isoformat(),'change':'Added176field domain contracts and reuse/coverage matrix, no source/oldpackage mutation','evidence':['field_contracts_176.json','table_contracts.json','input_manifest.json']},{'at_utc':datetime.now(timezone.utc).isoformat(),'change':'Explicitly separated rawsnapshot factstorage from historicalsignal availability, retaining84,882,686holdingfacts withunknownpublictimes','evidence':['B_common_protocol_addendum.json','coverage_and_reuse_summary.json']},{'at_utc':datetime.now(timezone.utc).isoformat(),'change':'Flagged fndunits metadata wording conflict without relabeling or touchingdata','evidence':'metadata_conflict_evidence.json'},{'at_utc':datetime.now(timezone.utc).isoformat(),'change':'Recorded60of105financialnumericQC and54fieldreader limits; remainingcoverage andB adoption pending, no full112claim','evidence':['coverage_and_reuse_summary.json','issues.json']}]})
+ write('manifest.json',{'version':'D.global-financial-holdings-domain.1','status':'WAIT_B_AND_CONTROLLER','outputs':[bind(p)for p in sorted(P.iterdir())if p.is_file()and p.name!='manifest.json'],'self_hash_excluded':True,'source_type':'metadata/contracts only; no financialrow outputs'})
+ m=json.loads((P/'manifest.json').read_text());assert all(bind(x['path'])==x for x in m['outputs']);print(json.dumps({'status':'PASS_DOMAIN_CONTRACT_COVERAGE_SCOPE_WAIT_B_COMMON_ADOPTION_AND_CONTROLLER','fields':176,'checks':19,'outputs':len(m['outputs']),'new_data_scans':0,'fulltypedtablecreated':False},ensure_ascii=False))
+if __name__=='__main__':main()

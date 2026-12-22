@@ -1,0 +1,77 @@
+{
+  "snapshot_utc": "2026-12-22T08:04:32.972886+00:00",
+  "scope": "status and local evidence digests only",
+  "state": "paused",
+  "diagnostic_releases": 8,
+  "historical": "0/2",
+  "current": "0/2",
+  "holding": "0/2",
+  "risk": "0/4",
+  "isolated_partial": "6/14",
+  "formal": "0/148",
+  "old_data_uses": "0/5",
+  "evidence": {
+    "Framework/M01-M14验收断点-v1.md": {
+      "sha256": "cf27428b1568d9790ae6a33b00d147deab10ad19a64bda4ea3e2d116eab1dbf0",
+      "bytes": 4268
+    },
+    "Framework/M01-M14验收断点-v1.json": {
+      "sha256": "2fcc72d173037a2bd4ba0aed76f007b8640ead82bf0c9a2b29d07701731ff9a9",
+      "bytes": 4975
+    },
+    "Framework/framework.md": {
+      "sha256": "8dbb8c82e5dfd1fcccd8a742c974d11e83605b686bf4b6d3b075499d70a8be20",
+      "bytes": 35722
+    },
+    "Framework/A02-文件盘点-v20.md": {
+      "sha256": "f6ef3c227f747111005b19654c67edb02b38505577d369a58f080d6338426de0",
+      "bytes": 12716
+    },
+    "Framework/01-entry-pair-b4c972093cd8960e.json": {
+      "sha256": "b4c972093cd8960e17e34ae9baf23957164e35c18ad1dcee3aafd2dcaab60c3b",
+      "bytes": 1063
+    },
+    "Framework/01-handback-69ef066daa04efba.json": {
+      "sha256": "69ef066daa04efbaec156685c2155e1abf870b1fed7f9e568fc4281ed836b74b",
+      "bytes": 3893
+    },
+    "Data/A02-文件盘点-v2.json": {
+      "sha256": "eff73b0e4210bce4c9a449a5ba8a80fc726e64c9a69ed39eea9b66de49259b18",
+      "bytes": 203142
+    },
+    "Data/02-最新进度.md": {
+      "sha256": "b9367c61a84cc378359ae05173d17a520282705cf975e8fb8ae0e45a5848c333",
+      "bytes": 5626
+    },
+    "Data/B04-用途与缺件.md": {
+      "sha256": "d78b066fcb90304f5a5e6c4e66cc8b09ad658e10ed742ff3b73d5c64c06e0be8",
+      "bytes": 6361
+    },
+    "Data/provider-boundary.json": {
+      "sha256": "e5eef190f2c14850bb616a7a05d344b9c7133186562007183450dab8cb3a6c5f",
+      "bytes": 1795
+    },
+    "Data/goal-progress-v3.json": {
+      "sha256": "982e1cd142596b2baf00cd53049f74c5e1783e9aa193dcd837cced4e2eacb007",
+      "bytes": 3917
+    },
+    "02/pause": {
+      "sha256": "eb411677a54140d68e7154efa058b8fd244bb92b8ccf3fb804944ee5d86c52a7",
+      "bytes": 2188
+    },
+    "01/pause": {
+      "sha256": "3c16f37a5291679348b31f60b272b88562b4577823bb03be82a86920aa66bd08",
+      "bytes": 5775
+    },
+    "01-goal.txt": {
+      "sha256": "497fbf5005ddb7b413239dea4f5510599d28117091e9657447d5718229bebcd4",
+      "bytes": 5469,
+      "sanitized_sha256": "7e0ffa5b4fff08ef67152811547e753598b1f8e6e6fcbb765c9854821cc7f411"
+    },
+    "02-goal.txt": {
+      "sha256": "4fb68f3ac1d6bfb7ce5bf821a74dce202900609c2b1651e3328508f30279dccc",
+      "bytes": 4608,
+      "sanitized_sha256": "d2ab4698b3df283c2b6bf66fecdcb77d201b7f8db211135225afa208bc523865"
+    }
+  }
+}

@@ -1,0 +1,471 @@
+{
+  "schema": "drive-restore/1",
+  "account": "LOCAL_ONLY",
+  "observed_at": "2026-12-22",
+  "root_folder_id": "1OpzZpcPwGP5z1O7TnReQcmUyyLBKtlZQ",
+  "acl_evidence": "Root and child folder permissions read back: owner contact.invalid only; no anyone/domain grant observed. File ACL recorded individually.",
+  "business_state": "paused",
+  "license": "Personal subscriber only where applicable; recipient must independently authorize and obtain license; no transfer implied",
+  "files": [
+    {
+      "id": "1xfhDBBF3nHwEa62Jfb032meVmE6W3pH8",
+      "name": "00_先读我.txt",
+      "mime_type": "text/plain",
+      "size": 1097,
+      "parent_folder_id": "1OpzZpcPwGP5z1O7TnReQcmUyyLBKtlZQ",
+      "url": "https://drive.google.com/file/d/1xfhDBBF3nHwEa62Jfb032meVmE6W3pH8/view?usp=drivesdk",
+      "shared": false,
+      "sha256": "aa80e97c59396a4204752d98871547b7c7a2fa0edadef2f32b071b9e5a6bb540",
+      "download_verified": false,
+      "restore_verified": false,
+      "md5": "6c9f4e381723881f5a126d91ab72b389",
+      "acl": {
+        "shared": false,
+        "grantees": [
+          {
+            "type": "user",
+            "role": "owner",
+            "email": "LOCAL_ONLY"
+          }
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "17rBDV88OGGIttiZ2Ebwa4br6a4LjQS7G",
+      "name": "11_独立接管数据",
+      "mime_type": "application/vnd.google-apps.folder",
+      "size": null,
+      "parent_folder_id": "1OpzZpcPwGP5z1O7TnReQcmUyyLBKtlZQ",
+      "url": "https://drive.google.com/drive/folders/17rBDV88OGGIttiZ2Ebwa4br6a4LjQS7G",
+      "shared": false,
+      "sha256": null,
+      "download_verified": false,
+      "restore_verified": false,
+      "md5": null,
+      "acl": {
+        "shared": false,
+        "grantees": [
+          {
+            "type": "user",
+            "role": "owner",
+            "email": "LOCAL_ONLY"
+          }
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "1fc4sf6M57A7EJR64JeB2P6N28U-5bpVO",
+      "name": "00_接手说明与校验工具.zip",
+      "mime_type": "application/zip",
+      "size": 9824,
+      "parent_folder_id": "1OpzZpcPwGP5z1O7TnReQcmUyyLBKtlZQ",
+      "url": "https://drive.google.com/file/d/1fc4sf6M57A7EJR64JeB2P6N28U-5bpVO/view?usp=drivesdk",
+      "shared": false,
+      "sha256": "f2cd9b50ab997963de63217cec9877e8f07f75a06527e1cf0e321104d9c48e5b",
+      "download_verified": true,
+      "restore_verified": false,
+      "md5": "4c8a5a74d266e7b1d6a59b44a803f018",
+      "acl": {
+        "shared": false,
+        "grantees": [
+          {
+            "type": "user",
+            "role": "owner",
+            "email": "LOCAL_ONLY"
+          }
+        ],
+        "verified": true
+      },
+      "local_sha256": "f2cd9b50ab997963de63217cec9877e8f07f75a06527e1cf0e321104d9c48e5b",
+      "archive_crc_verified": true
+    },
+    {
+      "id": "1zeMTH7zXxaLNHPJs3IgdyGwalQBLZZRA",
+      "name": "10_组件许可与配置补充.zip",
+      "mime_type": "application/zip",
+      "size": 26012,
+      "parent_folder_id": "1OpzZpcPwGP5z1O7TnReQcmUyyLBKtlZQ",
+      "url": "https://drive.google.com/file/d/1zeMTH7zXxaLNHPJs3IgdyGwalQBLZZRA/view?usp=drivesdk",
+      "shared": false,
+      "sha256": "03fcc02e5bed6deded624a38edd10baf947fc827909c5f80c4388ad898a8040c",
+      "download_verified": false,
+      "restore_verified": false,
+      "md5": "815e8faa79baa2136701d3010d6c05d6",
+      "acl": {
+        "shared": false,
+        "grantees": [
+          {
+            "type": "user",
+            "role": "owner",
+            "email": "LOCAL_ONLY"
+          }
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "1VA-WomJJLskZhyuR3PIuHwrEfZBHn-2Q",
+      "name": "09_源文件校验与路径映射.zip",
+      "mime_type": "application/zip",
+      "size": 47847867,
+      "parent_folder_id": "1OpzZpcPwGP5z1O7TnReQcmUyyLBKtlZQ",
+      "url": "https://drive.google.com/file/d/1VA-WomJJLskZhyuR3PIuHwrEfZBHn-2Q/view?usp=drivesdk",
+      "shared": false,
+      "sha256": "ae548233004355c3451e0ef04dcae49b707a560a8401ef3b87c6ac5d9322448e",
+      "download_verified": false,
+      "restore_verified": false,
+      "md5": "08cc264cc630b943e59580c6d3d88bde",
+      "acl": {
+        "shared": false,
+        "grantees": [
+          {
+            "type": "user",
+            "role": "owner",
+            "email": "LOCAL_ONLY"
+          }
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "1iNunO8c68kjDbqIPpT6Rc6Y5ZPewO_8k",
+      "name": "08_程序清单补充与原始核验资料.zip",
+      "mime_type": "application/zip",
+      "size": 91213182,
+      "parent_folder_id": "1OpzZpcPwGP5z1O7TnReQcmUyyLBKtlZQ",
+      "url": "https://drive.google.com/file/d/1iNunO8c68kjDbqIPpT6Rc6Y5ZPewO_8k/view?usp=drivesdk",
+      "shared": false,
+      "sha256": "2a7be2d0a6ec39e113c8bcdd9ee40efe2aba98fc2576e91b40bdf29609cf506b",
+      "download_verified": false,
+      "restore_verified": false,
+      "md5": "a7c151d1558dac2723d9ba03bd9b2b8b",
+      "acl": {
+        "shared": false,
+        "grantees": [
+          {
+            "type": "user",
+            "role": "owner",
+            "email": "LOCAL_ONLY"
+          }
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "1ZO2DrviKdv3ITLEvofyIQFNxxGBgK6Ew",
+      "name": "03_四项外部组件与版本.zip.002",
+      "mime_type": "application/octet-stream",
+      "size": 79248984,
+      "parent_folder_id": "1OpzZpcPwGP5z1O7TnReQcmUyyLBKtlZQ",
+      "url": "https://drive.google.com/file/d/1ZO2DrviKdv3ITLEvofyIQFNxxGBgK6Ew/view?usp=drivesdk",
+      "shared": false,
+      "sha256": "23acbae5cc16f31502e0a2035a14995653bc461897a1100f2ddbdb69bcd3a5ce",
+      "download_verified": false,
+      "restore_verified": false,
+      "md5": "ddd9522a81ea699cd378066e1f517f01",
+      "acl": {
+        "shared": false,
+        "grantees": [
+          {
+            "type": "user",
+            "role": "owner",
+            "email": "LOCAL_ONLY"
+          }
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "1wdqhH94KdT38qHYCxMVxdivsLt9MiJS3",
+      "name": "03_四项外部组件与版本.zip.001",
+      "mime_type": "application/x-zip",
+      "size": 102760448,
+      "parent_folder_id": "1OpzZpcPwGP5z1O7TnReQcmUyyLBKtlZQ",
+      "url": "https://drive.google.com/file/d/1wdqhH94KdT38qHYCxMVxdivsLt9MiJS3/view?usp=drivesdk",
+      "shared": false,
+      "sha256": "405c21e96c5e1271bb5b6e9e05863e8d11843728e4be3c15d4976cbb22cdc7cb",
+      "download_verified": false,
+      "restore_verified": false,
+      "md5": "95b86fd41e3defde013a54dd7b4959bf",
+      "acl": {
+        "shared": false,
+        "grantees": [
+          {
+            "type": "user",
+            "role": "owner",
+            "email": "LOCAL_ONLY"
+          }
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "1oBXGk9Z3pHLrcstzCGXy2drHef3CPzOB",
+      "name": "06_SEC财务报表_3.zip",
+      "mime_type": "application/zip",
+      "size": 1456686754,
+      "parent_folder_id": "1OpzZpcPwGP5z1O7TnReQcmUyyLBKtlZQ",
+      "url": "https://drive.google.com/file/d/1oBXGk9Z3pHLrcstzCGXy2drHef3CPzOB/view?usp=drivesdk",
+      "shared": false,
+      "sha256": "54981c0356f02ed6d367493ff4ddc3c4de94f0f693ceecba94473e41ca709464",
+      "download_verified": false,
+      "restore_verified": false,
+      "md5": "1f646c37875c8d24819dadd4c99a989c",
+      "acl": {
+        "shared": false,
+        "grantees": [
+          {
+            "type": "user",
+            "role": "owner",
+            "email": "LOCAL_ONLY"
+          }
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "1Bq3ky8NR6cRxRPmGWYOVqVN7e9e6pkUo",
+      "name": "06_SEC财务报表_1.zip",
+      "mime_type": "application/zip",
+      "size": 1402034164,
+      "parent_folder_id": "1OpzZpcPwGP5z1O7TnReQcmUyyLBKtlZQ",
+      "url": "https://drive.google.com/file/d/1Bq3ky8NR6cRxRPmGWYOVqVN7e9e6pkUo/view?usp=drivesdk",
+      "shared": false,
+      "sha256": "5ca884f08ac67f67ea10bd1837caa9b588d4fc763615f0199fe786090bcdc855",
+      "download_verified": false,
+      "restore_verified": false,
+      "md5": "05e7eaa7adf6f3d5744146729ac0fbd4",
+      "acl": {
+        "shared": false,
+        "grantees": [
+          {
+            "type": "user",
+            "role": "owner",
+            "email": "LOCAL_ONLY"
+          }
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "1hBjM4lMdqjbP9gKqegTCBl8E62Rg-SvM",
+      "name": "05_SEC公开历史申报.zip",
+      "mime_type": "application/zip",
+      "size": 3036060222,
+      "parent_folder_id": "1OpzZpcPwGP5z1O7TnReQcmUyyLBKtlZQ",
+      "url": "https://drive.google.com/file/d/1hBjM4lMdqjbP9gKqegTCBl8E62Rg-SvM/view?usp=drivesdk",
+      "shared": false,
+      "sha256": "c9eb5a63cc75fd0bf0916eb924b10f8ea403ccac0ffc9b087a3b6e489830b7ec",
+      "download_verified": false,
+      "restore_verified": false,
+      "md5": "d1c93897a5a58db060deabb3e4077004",
+      "acl": {
+        "shared": false,
+        "grantees": [
+          {
+            "type": "user",
+            "role": "owner",
+            "email": "LOCAL_ONLY"
+          }
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "1GdJz-jRs-f6jUYn_Za4rsOIfUBhiIEjT",
+      "name": "04_SEC原件与交易所资料.zip",
+      "mime_type": "application/zip",
+      "size": 1012709848,
+      "parent_folder_id": "1OpzZpcPwGP5z1O7TnReQcmUyyLBKtlZQ",
+      "url": "https://drive.google.com/file/d/1GdJz-jRs-f6jUYn_Za4rsOIfUBhiIEjT/view?usp=drivesdk",
+      "shared": false,
+      "sha256": "913442134a891f125dd396e19759678534058d908f43fbddbdb6d3ac98a0f561",
+      "download_verified": false,
+      "restore_verified": false,
+      "md5": "6404363dccf1d6aa1efaa940aeede8cb",
+      "acl": {
+        "shared": false,
+        "grantees": [
+          {
+            "type": "user",
+            "role": "owner",
+            "email": "LOCAL_ONLY"
+          }
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "110PCKhdt1QOUuk9gzUCQlvwq_4dKFFxp",
+      "name": "01_本机项目与实际代码.zip",
+      "mime_type": "application/zip",
+      "size": 70852347,
+      "parent_folder_id": "1OpzZpcPwGP5z1O7TnReQcmUyyLBKtlZQ",
+      "url": "https://drive.google.com/file/d/110PCKhdt1QOUuk9gzUCQlvwq_4dKFFxp/view?usp=drivesdk",
+      "shared": false,
+      "sha256": "ea93e9c45fc1eeb88d56afe0e45bc8b42a9eaf3cb967c0994fda6b0c26b169ca",
+      "download_verified": false,
+      "restore_verified": false,
+      "md5": "8dfe65d7967a49048434fc35949ebc4e",
+      "acl": {
+        "shared": false,
+        "grantees": [
+          {
+            "type": "user",
+            "role": "owner",
+            "email": "LOCAL_ONLY"
+          }
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "1N0lfUuV15SWzZQxtl0EraiCyA4-0j6w3",
+      "name": "02_T7进度与验收凭证.zip",
+      "mime_type": "application/zip",
+      "size": 6930421,
+      "parent_folder_id": "1OpzZpcPwGP5z1O7TnReQcmUyyLBKtlZQ",
+      "url": "https://drive.google.com/file/d/1N0lfUuV15SWzZQxtl0EraiCyA4-0j6w3/view?usp=drivesdk",
+      "shared": false,
+      "sha256": "b8b5770a0d67f62f8665a6e2acc71ea754b0554dba1e2e687249860658ff984c",
+      "download_verified": false,
+      "restore_verified": false,
+      "md5": "f9638efb1f4d75b20bf6a6f1fb64e023",
+      "acl": {
+        "shared": false,
+        "grantees": [
+          {
+            "type": "user",
+            "role": "owner",
+            "email": "LOCAL_ONLY"
+          }
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "1624ZtgqamgkqvmbdIpxNr_Qwnt3n51IH",
+      "name": "11_02_业务状态_001.tar.zst",
+      "mime_type": "application/octet-stream",
+      "size": 1056057,
+      "parent_folder_id": "17rBDV88OGGIttiZ2Ebwa4br6a4LjQS7G",
+      "url": "https://drive.google.com/file/d/1624ZtgqamgkqvmbdIpxNr_Qwnt3n51IH/view?usp=drivesdk",
+      "shared": false,
+      "sha256": "2dea5f320490b75d0d8eb920014e0b5f2f78e1de79cc53124d6886dda4e0a145",
+      "download_verified": false,
+      "restore_verified": false,
+      "md5": "5bcaac473378e8764909bb655bea70ff",
+      "acl": {
+        "shared": false,
+        "grantees": [
+          {
+            "type": "user",
+            "role": "owner",
+            "email": "LOCAL_ONLY"
+          }
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "1ASy6h7Hc_RhYNxnBaVF2ODybz9a9X3Bn",
+      "name": "11_01_本机状态_001.tar.zst",
+      "mime_type": "application/octet-stream",
+      "size": 52401559,
+      "parent_folder_id": "17rBDV88OGGIttiZ2Ebwa4br6a4LjQS7G",
+      "url": "https://drive.google.com/file/d/1ASy6h7Hc_RhYNxnBaVF2ODybz9a9X3Bn/view?usp=drivesdk",
+      "shared": false,
+      "sha256": "185f0d6b6aabae4860d51b045305426b6411354a68ad4d86cf4fa03d72e9b269",
+      "download_verified": false,
+      "restore_verified": false,
+      "md5": "33b0a30abce7b9a76e1c9e57c71e4683",
+      "acl": {
+        "shared": false,
+        "grantees": [
+          {
+            "type": "user",
+            "role": "owner",
+            "email": "LOCAL_ONLY"
+          }
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "1ZK5knnkWD16oOeK9xvWokQnA978WCbuA",
+      "name": "11_05_试点与研究断点_002.tar.zst",
+      "mime_type": "application/octet-stream",
+      "size": 21203911,
+      "parent_folder_id": "17rBDV88OGGIttiZ2Ebwa4br6a4LjQS7G",
+      "url": "https://drive.google.com/file/d/1ZK5knnkWD16oOeK9xvWokQnA978WCbuA/view?usp=drivesdk",
+      "shared": false,
+      "sha256": "19a456f35fa2e2a2d1fa07af371a9906aaaf3a49e502196e78ace7ac0345fb35",
+      "download_verified": false,
+      "restore_verified": false,
+      "md5": "6e36385715d4db07c507a17153f02d32",
+      "acl": {
+        "shared": false,
+        "grantees": [
+          {
+            "type": "user",
+            "role": "owner",
+            "email": "LOCAL_ONLY"
+          }
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "1OkKB8oUTouz8HW1i_E3RjpSiaC9e-Nli",
+      "name": "11_00_隔离恢复与运行凭证_001.tar.zst",
+      "mime_type": "application/octet-stream",
+      "size": 55760320,
+      "parent_folder_id": "17rBDV88OGGIttiZ2Ebwa4br6a4LjQS7G",
+      "url": "https://drive.google.com/file/d/1OkKB8oUTouz8HW1i_E3RjpSiaC9e-Nli/view?usp=drivesdk",
+      "shared": false,
+      "sha256": "8deee4251a20f1107f403c9a4973a685bad4b8928c05b60463527db2898ae6de",
+      "download_verified": false,
+      "restore_verified": false,
+      "md5": "3ce1686322f3656ce24b4d48e7d2de3b",
+      "acl": {
+        "shared": false,
+        "grantees": [
+          {
+            "type": "user",
+            "role": "owner",
+            "email": "LOCAL_ONLY"
+          }
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "1oF1yNOWmP-1VsxS_e22CuGjhqgY6oie_",
+      "name": "11_04_因子历史库_002.tar.zst",
+      "mime_type": "application/octet-stream",
+      "size": 1490679108,
+      "parent_folder_id": "17rBDV88OGGIttiZ2Ebwa4br6a4LjQS7G",
+      "url": "https://drive.google.com/file/d/1oF1yNOWmP-1VsxS_e22CuGjhqgY6oie_/view?usp=drivesdk",
+      "shared": false,
+      "sha256": "a888f237a047eed67e677a74bf34acdc46dc1cf3f1a52730ff893b999c5d4360",
+      "download_verified": false,
+      "restore_verified": false,
+      "md5": "312aae6c6372b1262449924b32678a44",
+      "acl": {
+        "shared": false,
+        "grantees": [
+          {
+            "type": "user",
+            "role": "owner",
+            "email": "LOCAL_ONLY"
+          }
+        ],
+        "verified": true
+      }
+    }
+  ],
+  "coverage": "Observed direct children only; legacy README says 16 root files, current listing shows 14 including folder; completeness unknown",
+  "large_data_policy": "No full redownload; record unverified items"
+}

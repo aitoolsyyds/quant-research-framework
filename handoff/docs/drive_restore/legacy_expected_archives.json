@@ -1,0 +1,120 @@
+[
+  {
+    "name": "01_本机项目与实际代码.zip",
+    "paths": 19242,
+    "bytes": 70852347,
+    "sha256": "ea93e9c45fc1eeb88d56afe0e45bc8b42a9eaf3cb967c0994fda6b0c26b169ca",
+    "md5": "8dfe65d7967a49048434fc35949ebc4e",
+    "flagged": 0
+  },
+  {
+    "name": "02_T7进度与验收凭证.zip",
+    "paths": 291,
+    "bytes": 6930421,
+    "sha256": "b8b5770a0d67f62f8665a6e2acc71ea754b0554dba1e2e687249860658ff984c",
+    "md5": "f9638efb1f4d75b20bf6a6f1fb64e023",
+    "flagged": 0
+  },
+  {
+    "name": "03_四项外部组件与版本.zip",
+    "paths": 8,
+    "bytes": 182009432,
+    "sha256": "729d2d55519fcb5022153d3198d20e815aad70543bf2e13a4d72b679d71d610d",
+    "md5": "250794941bd2aa3e5d2f7f9d196308a3",
+    "flagged": 0,
+    "parts": [
+      {
+        "name": "03_四项外部组件与版本.zip.001",
+        "bytes": 102760448,
+        "sha256": "405c21e96c5e1271bb5b6e9e05863e8d11843728e4be3c15d4976cbb22cdc7cb",
+        "md5": "95b86fd41e3defde013a54dd7b4959bf"
+      },
+      {
+        "name": "03_四项外部组件与版本.zip.002",
+        "bytes": 79248984,
+        "sha256": "23acbae5cc16f31502e0a2035a14995653bc461897a1100f2ddbdb69bcd3a5ce",
+        "md5": "ddd9522a81ea699cd378066e1f517f01"
+      }
+    ]
+  },
+  {
+    "name": "04_SEC原件与交易所资料.zip",
+    "paths": 940,
+    "bytes": 1012709848,
+    "sha256": "913442134a891f125dd396e19759678534058d908f43fbddbdb6d3ac98a0f561",
+    "md5": "6404363dccf1d6aa1efaa940aeede8cb",
+    "flagged": 1
+  },
+  {
+    "name": "05_SEC公开历史申报.zip",
+    "paths": 5962,
+    "bytes": 3036060222,
+    "sha256": "c9eb5a63cc75fd0bf0916eb924b10f8ea403ccac0ffc9b087a3b6e489830b7ec",
+    "md5": "d1c93897a5a58db060deabb3e4077004",
+    "flagged": 0
+  },
+  {
+    "name": "06_SEC财务报表_1.zip",
+    "paths": 50,
+    "bytes": 1402034164,
+    "sha256": "5ca884f08ac67f67ea10bd1837caa9b588d4fc763615f0199fe786090bcdc855",
+    "md5": "05e7eaa7adf6f3d5744146729ac0fbd4",
+    "flagged": 0
+  },
+  {
+    "name": "06_SEC财务报表_2.zip",
+    "paths": 34,
+    "bytes": 1400122257,
+    "sha256": "8f81e275b6a175b54a651d6ad3bf2462b5a358a125dd257b0b5270e66ed7604a",
+    "md5": "65d9ec914873ea2fb24713fe0025373a",
+    "flagged": 0
+  },
+  {
+    "name": "06_SEC财务报表_3.zip",
+    "paths": 30,
+    "bytes": 1456686754,
+    "sha256": "54981c0356f02ed6d367493ff4ddc3c4de94f0f693ceecba94473e41ca709464",
+    "md5": "1f646c37875c8d24819dadd4c99a989c",
+    "flagged": 0
+  },
+  {
+    "name": "06_SEC财务报表_4.zip",
+    "paths": 28,
+    "bytes": 1450910218,
+    "sha256": "b93b736884fef5bc7f2762d07b7572f5be4eab1e3bd632f9536882c794c01423",
+    "md5": "332dc65c0e06572dbbe06787813ae1bb",
+    "flagged": 0
+  },
+  {
+    "name": "07_OSAP公开因子及说明.zip",
+    "paths": 850,
+    "bytes": 6727285518,
+    "sha256": "e6308007226108581316ebdc7acaf73223d54aa8bc733c9ee43639d3db764fa1",
+    "md5": "dd2057c7f9823a47668ee46f09db598c",
+    "flagged": 2
+  },
+  {
+    "name": "08_程序清单补充与原始核验资料.zip",
+    "paths": 2268,
+    "bytes": 91213182,
+    "sha256": "2a7be2d0a6ec39e113c8bcdd9ee40efe2aba98fc2576e91b40bdf29609cf506b",
+    "md5": "a7c151d1558dac2723d9ba03bd9b2b8b",
+    "flagged": 16
+  },
+  {
+    "name": "09_源文件校验与路径映射.zip",
+    "paths": 10,
+    "bytes": 47847867,
+    "sha256": "ae548233004355c3451e0ef04dcae49b707a560a8401ef3b87c6ac5d9322448e",
+    "md5": "08cc264cc630b943e59580c6d3d88bde",
+    "flagged": 0
+  },
+  {
+    "name": "10_组件许可与配置补充.zip",
+    "paths": 10,
+    "bytes": 26012,
+    "sha256": "03fcc02e5bed6deded624a38edd10baf947fc827909c5f80c4388ad898a8040c",
+    "md5": "815e8faa79baa2136701d3010d6c05d6",
+    "flagged": 0
+  }
+]

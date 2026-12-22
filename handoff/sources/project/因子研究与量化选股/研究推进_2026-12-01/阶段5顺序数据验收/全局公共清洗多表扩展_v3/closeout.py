@@ -1,0 +1,50 @@
+from common import *
+from datetime import datetime,timezone
+from collections import Counter
+from pathlib import Path
+import json
+
+def main():
+    v=read_json(HERE/'validation.json');r=read_json(HERE/'run_result.json');assert v['tests']==58 and r['source_table_RG_count']==8
+    now=datetime.now(timezone.utc).isoformat();root=HERE/'production';cat=read_json(root/'catalog.json')
+    atomic_json(HERE/'execution_exit.json',{'at_utc':now,'production_command':str(HERE.parents[3]/'.venv-qlib/bin/python')+' '+str(HERE/'run_pilots.py'),'production_session_id':9717,'production_pid':read_json(HERE/'run_started.json')['pid'],'production_exit_code':0,'production_restarts':0,'final_reader_validation_command':str(HERE/'verify_routes.py'),'final_reader_session_id':84145,'final_reader_exit_code':0,'original_source_RG_streams':r['source_original_RG_streams'],'original_source_RG_reads_all_validation':0,'controller_independent_source_reads':'separate B/C/D scope;not writer retries'})
+    specmap={t:read_json(root/'tables'/t/'spec.json') for t in TABLES};g1conf=read_json(G1/'production/config.json');financial=read_json(OLD/'production/spec.json');coverage=read_json(HERE.parent/'B_全局清洗底座/field_coverage_303.json');registry=[];seen=set()
+    for f in coverage:
+        t=f['table'];name=f['source_field'];assert (t,name) not in seen;seen.add((t,name));entry={'table':t,'source_field':name,'field_id':t+'.'+name,'reader':str(HERE/'unified_reader.py'),'family':cat['tables'][t]['family'],'source_unit':f['official_unit']}
+        if t in TABLES:
+            field=next(x for x in specmap[t]['fields'] if x['name']==name);state=read_json(root/'tables'/t/'state.json');entry.update(status='PARTIAL_RG0_ONLY',fieldspec_path=str(root/'tables'/t/'spec.json'),normalized_unit=field['normalized_unit'],scale_power10=field['scale_power10'],conversion_confirmed=field['conversion_confirmed'],unit_version=specmap[t]['unit_version'],state_path=str(root/'tables'/t/'state.json'),materialized_rows=state['committed_rows'],scope='nativefactstorageonly;not fulltable QA or historicaluse')
+        elif t=='fundamentals':entry.update(status='EXTERNAL_COMPLETE_ACCEPTED_FIXED_SNAPSHOT',fieldspec_path=str(OLD/'production/spec.json'),materialized_rows=3240442,scope='same accepted financial snapshot and retained identity/vintage limitations')
+        elif t=='stocks':entry.update(status='EXTERNAL_ACCEPTED_G2_READONLY',fieldspec_path=read_json(OLD/'production/catalog.json')['tables']['stocks']['descriptor_path'],materialized_rows=45635360,scope='signed existing typed/quarantine source;not newcopy/trade/return;actualtimeNULL')
+        else:entry.update(status='EXTERNAL_ACCEPTED_G1_FROZEN',fieldspec_path=str(G1/'production/config.json'),materialized_rows=g1conf[t]['source_rows'],scope='frozenG1 field/identity semantics preserved')
+        registry.append(entry)
+    assert len(registry)==303 and len({x['table'] for x in registry})==14
+    atomic_json(HERE/'field_registry_303.json',{'fields':registry,'total':303,'new_materialized_fields':117,'no_field_moved_across_tables':True,'no_factor_or_issuer_bridge_created':True})
+    lineage=[];quality=[]
+    for t,s in specmap.items():
+        state=read_json(root/'tables'/t/'state.json');assert state['status']=='PARTIAL'
+        lineage.append({'table':t,'current_state':state['status'],'current_committed_rows':state['committed_rows'],'current_authorized_RG':[0],'original_config_status_in_spec':{k:s.get(k) for k in ['authorized','public_state','configuration_status','production_authorization']},'status_interpretation':'original module status fields are historical configprovenance; effective storage scope controlled by current production_build_authorized=true + authorized_groups0 + state PARTIAL; never full table authorization','source_module':s['source_module'],'future_RG_not_authorized':True})
+        q=read_json(HERE/'table_reports'/t/'field_QC.json');context={k:{name:n for name,n in counts.items() if name not in CODES and name not in ['rows','exceptional_decimal_calls','observed_numeric_zero','observed_numeric_negative']} for k,counts in q.items()};quality.append({'table':t,'source_parse':v['table_reports'][t]['source_parse_counts'],'per_field_context_domain_counts':context,'context_is_not_parse_failure':True,'data_storage_QA':'PASS_SOURCE_RETAINED_WITH_FLAGS_PENDING_INDEPENDENT_ACCEPTANCE','future_or_economic_use':'limited by actual context labels and source contract;not releasedbyparse success'})
+    atomic_json(HERE/'config_lineage.json',lineage);atomic_json(HERE/'quality_domains_summary.json',quality)
+    atomic_json(HERE/'changes_and_issues.json',{'at_utc':now,'authority':'controller current chat:8tableRG0 and unified read routes only','changes':[{'area':'append orchestration','change':'same signed append_scope body, tableguard broadened to eight explicittables; helperstorage/cache/QC unchanged imports; minimaldiff preserved'},{'area':'domain','change':'frozen convert/domain_mask/encode_fields reused; only entity/role/date/precision context appended'},{'area':'events','change':'scalarallowed_codes removed from exact wholetext converter; codes retainedseparately for documented singlecode only; multi grammar held, no guessed split'},{'area':'investor','change':'native_security_id notapplicable; no bit4 falseunresolvedsecurity error; investorid literalpreserved'},{'area':'reader','change':'thin14table routing, externalfacts not copied; explicit unit/entity metadata for neweight'}],'failed_attempts_preserved':[{'log':'mechanism_attempt1.log','fix':'events scalarallowed_codes had falsely flagged wholelist; separated from text parsing, then tested'},{'log':'mechanism_attempt2.log','fix':'artificial negativecount expectation must include both nonnegative and range bits 2+8=10; data/rules unchanged'},{'log':'validation_attempt1.log','fix':'testrequested nonexistent metrics.marketcap; actual metrics.beta1y used; no sourceproduction rerun'}],'open_issues':[{'id':'EIGHT_FULL_TABLES','status':'WAIT_SCOPE','detail':'each firstRG only; independent B/C/D domainQA pending; no remainingRG authorized'},{'id':'EVENT_LIST_GRAMMAR','status':'LOCAL_SEMANTIC_HOLD','detail':'whole eventcodes preserved; multi-code grammar not profiledorparsed; text numericQA not historical event signal proof'},{'id':'ACTION_VALUE_ROLE','status':'CONDITIONAL_ROLE_REPORTED_FACT_ONLY','detail':'exactcodebook sourceunit/role mapped; values not globalUSD/cash/rights; actualpublication unknown'},{'id':'INSIDER_TRANSACTION_UNIT','status':'LOCAL_ECONOMIC_UNIT_HOLD','detail':'source reported number preserved; no x1e6 beforeunitdispute resolved'},{'id':'HOLDINGS_PUBLICATION','status':'HISTORICAL_SIGNAL_HOLD','detail':'quarterend not publication; no45day fakePIT; investor/ticker/derivativetypes not securitybridge'},{'id':'HOLDINGS_RESOLUTION','status':'FLAG_PRESERVE_NOT_ROUND','detail':'source1decimal resolution mismatch flagged; values retained; not datatypecorruption'},{'id':'HOLDINGS_FULL_QC_RESOURCES','status':'UNVERIFIED','detail':'84m fullQC capacity not proved by122880pilot; finite128MiB/512MiB used only pilots'},{'id':'FROZEN_EXTERNAL_USE','status':'RETAINED_LIMITATIONS','detail':'historicalsecurity transitions/issuerME/knownat outside accepted route remainheld; G1sp500 candidate mapping retained'}],'controller_signoff':None,'stage5_overall_signoff':None})
+    def bind(p):p=Path(p);return {'path':str(p.resolve()),'bytes':p.stat().st_size,'sha256':digest(p)}
+    inputs=read_json(HERE/'input_bindings.json');paths={Path(x['path']) for x in inputs['inputs']};paths.add(OLD/'adopted_configs_117.json');paths|={G1/'kernel.py',G1/'storage.py',G1/'production/config.json',G1/'production/catalog.json'};paths.add(HERE.parent/'B_全局清洗底座/field_coverage_303.json');M=OLD.parents[2]/'中控/新中控接手_2026-12-01'
+    for name in ['G0_G1四表清洗中控验收_v1.json','G2_行情领域适配组件中控验收_v1.json','G5_全财报清洗中控验收_v1.json','其余八表生产前资源预检_v1.json']:paths.add(M/name)
+    for s in specmap.values():paths.add(Path(s['source_module']));paths.add(Path(s['receipt']))
+    paths|={Path('/Users/LOCAL_USER/.codex/AGENTS.md'),OLD.parents[2]/'AGENTS.md',OLD.parents[3]/'AGENTS.md'}
+    atomic_json(HERE/'input_manifest.json',{'inputs':[bind(p) for p in sorted(paths)],'large_source_binding':'inherited signed digest + exact stat/footer before/after source streams; no whole-source rehash','source_original_RG_reads':8,'externalfacts_copied':0})
+    with (HERE/'operations.jsonl').open('a') as f:f.write(json.dumps({'at_utc':now,'event':'closeout_unified_validation_pass','mechanisms':31,'route_checks':58,'new_original_RG_reads':8,'production_restarts':0,'production_data_mutations_after_pilot':0,'pending_independent_domain_QA':True},ensure_ascii=False)+'\n')
+    files=[]
+    for p in sorted(HERE.rglob('*')):
+        if p.is_file() and '__pycache__' not in p.parts and p.name!='delivery_manifest.json':
+            rec=bind(p);rec['role']='ARTIFICIAL_FIXTURE_NOT_PRODUCTION' if 'fixtures' in p.parts else 'OWN_PRODUCTION_FILE_WHITELIST_READS_ONLY' if 'production' in p.parts else 'CODE_METADATA_EVIDENCE';files.append(rec)
+    committed=[]
+    for t in TABLES:
+        tr=root/'tables'/t;state=read_json(tr/'state.json')
+        for key in ['spec.json','state.json','catalog.json']:committed.append(bind(tr/key))
+        for part in state['committed_parts']:
+            for key in ['facts','quality','errors','keys','qc']:committed.append(bind(tr/part[key]['path']))
+        for key in ['global_key_flags','global_key_qc']:committed.append(bind(tr/state[key]['path']))
+    atomic_json(HERE/'delivery_manifest.json',{'version':VERSION,'at_utc':now,'files':files,'file_count':len(files),'committed_white_list':committed,'committed_file_count':len(committed),'controller_signoff':None,'stage5_overall_signoff':None,'self_excluded':True})
+    assert all(Path(x['path']).stat().st_size==x['bytes'] and digest(x['path'])==x['sha256'] for x in files)
+    print(json.dumps({'status':'PASS_LOCAL_FREEZE_PENDING_CONTROLLER','files':len(files),'committed':len(committed),'manifest_sha256':digest(HERE/'delivery_manifest.json')}))
+if __name__=='__main__':main()

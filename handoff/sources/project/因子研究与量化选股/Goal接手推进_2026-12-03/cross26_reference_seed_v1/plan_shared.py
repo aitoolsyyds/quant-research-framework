@@ -1,0 +1,19 @@
+from pathlib import Path
+import json,hashlib,sys,io
+import numpy as np
+HERE=Path(__file__).resolve().parent;BASE=HERE.parent;PIPE=BASE.parent/'本地自动流水线_2026-12-03';sys.path.insert(0,str(PIPE/'other39_cross26'));import prepare,common
+
+def pin(p):
+ b=p.read_bytes();return dict(path=str(p),bytes=len(b),sha256=hashlib.sha256(b).hexdigest())
+def doc(r):assert pin(Path(r['path']))==r;return json.loads(Path(r['path']).read_bytes())
+original=json.loads((PIPE/'other39_cross26/FIRST_REFERENCE_AND_READSET.json').read_bytes());request=json.loads((HERE/'REQUEST.json').read_bytes());seed=Path(request['out']);accepted=json.loads((HERE/'ROOT_INPUT_ACCEPTANCE.json').read_bytes());assert accepted['nodes']==261
+files={Path(x['path']).name:x for x in json.loads((seed/'INPUT_READY.json').read_bytes())['files']};calendar=doc(files['calendar.json'])['calendar'];ref=prepare.npz(files['reference.npz']);out=prepare.npz(files['output.npz']);r={k:original[k] for k in ['schema_version','stage','efficacy_authorized','version','mode','scope','sources','source_bindings','code','caps']};r['real_enabled']=True;r['status']='EXACT_FULL_REFERENCE_INPUT_PREPARATION_ONLY_NOT_FACTOR_PRODUCTION';r['input']=dict(calendar=files['calendar.json'],reference_mask=files['reference.npz'],output_mask=files['output.npz'],node_proofs=files['proofs.json'],quote_buckets=[])
+axis,rs,oset,columns,di=prepare.geometry(r,calendar,ref,out);wanted={int(axis[c]) for c in columns};catalog=json.loads((BASE/'other6_bucket08_input_audit_v1/CACHE64_WITH_VERIFIED_BUCKET08.json').read_bytes());lower=calendar[0]['period_id'];upper=r['scope']['last'];details=[]
+for bucket in range(64):
+ ids={n for n in wanted if n%64==bucket};cache=next(x for x in catalog['records'] if x['bucket']==bucket);index=doc(cache['native_index']);assert index['blocking_input_issues'] is False and not index['native_coverage_unresolved'] and not index['duplicate_native_date_rows'];assert all((str(n) in index['observations'])!=(n in index['natives_without_observations']) for n in ids)
+ windows=[w for n in ids for w in index['observations'].get(str(n),{}).get('windows',[]) if w['day_end']>=lower and w['day_start']<=upper];names={w['path'] for w in windows};parts=[x for x in cache['parts'] if x['path'] in names];assert names=={x['path'] for x in parts};assert len({(w['path'],w['cache_row_group']) for w in windows})==len(windows);assert sum(x['bytes'] for x in parts)<=common.CAPS['bucket_buffer_bytes']
+ r['input']['quote_buckets'].append(dict(bucket=bucket,native_index=cache['native_index'],parts=parts));details.append(dict(bucket=bucket,selected_natives=len(ids),selected_frames=len(windows),container_count=len(parts),encoded_bytes=sum(x['bytes'] for x in parts)))
+shape=(len(wanted),len(calendar),5);projected=shape[0]*shape[1]*(9*5+8)+2*len(axis)*len(calendar)+64*(1<<20);assert projected<=common.CAPS['derived_bytes'];assert sum(int((axis%64==44)[j]) for j in columns)>0
+for name,body in [('SHARED_REQUEST.json',r),('EXACT_SHARED_READSET.json',dict(status='ALL64_BUCKET_FULL_REFERENCE_UNION_NARROWED_NO_QUOTE_PAYLOAD_OPENS',candidate_axis=len(axis),selected_natives=len(wanted),calendar_sessions=len(calendar),shape=shape,derived_budget_formula_bytes=projected,derived_cap=common.CAPS['derived_bytes'],reference_unknown_preserved=True,buckets=details,encoded_total=sum(x['encoded_bytes'] for x in details),frames=sum(x['selected_frames'] for x in details),input_acceptance=pin(HERE/'ROOT_INPUT_ACCEPTANCE.json'),factor_values_computed=0,effects=False))]:
+ with (HERE/name).open('x') as f:json.dump(body,f,ensure_ascii=False,indent=2);f.write('\n')
+print(json.dumps(dict(selected_natives=len(wanted),calendar_sessions=len(calendar),derived_budget_formula_bytes=projected,encoded_total=sum(x['encoded_bytes'] for x in details),frames=sum(x['selected_frames'] for x in details))))

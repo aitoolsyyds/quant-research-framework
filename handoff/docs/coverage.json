@@ -1,0 +1,56 @@
+{
+  "entries": {
+    "Data": 190,
+    "Framework": 1503,
+    "Handoff": 60,
+    "project": 370430,
+    "CloudHandoff": 6
+  },
+  "included": {
+    "Data": 58,
+    "Framework": 132,
+    "Handoff": 2,
+    "project": 23796,
+    "CloudHandoff": 6
+  },
+  "kinds": {
+    "rules": 172,
+    "code": 23700,
+    "goal": 2,
+    "license": 23,
+    "dependency": 75,
+    "template": 16,
+    "drive": 6
+  },
+  "excluded": {
+    "not_allowlisted": 2683,
+    "evidence_or_data": 1712,
+    "data_or_archive": 152,
+    "archive_metadata": 57,
+    "environment": 148881,
+    "symlink": 190314,
+    "snapshot": 322,
+    "vcs": 46,
+    "private": 250,
+    "agent_local_settings": 4,
+    "generated_or_ci": 300,
+    "quarantine": 101,
+    "binary": 158,
+    "additional_review": 31,
+    "incomplete_agpl": 2831,
+    "syntax": 9,
+    "separate_provenance": 329,
+    "installed_dependency": 15
+  },
+  "content_hash_withheld": {
+    "evidence_or_data": 1712,
+    "data_or_archive": 152,
+    "vcs": 46,
+    "private": 250
+  },
+  "modified": 2422,
+  "source_files": 23994,
+  "source_bytes": 218127273,
+  "code_omission_rows": 3496,
+  "licenses": 23
+}

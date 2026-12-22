@@ -1,0 +1,6 @@
+from pathlib import Path
+import ast,importlib.util,json,os
+H=Path(__file__).resolve().parent;SOURCE=H.parent/'fiscal_partial_recovery/supervise.py';TASK='technical.windowcache.existingwire'
+if __name__=='__main__':
+ for name in ['OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','ARROW_NUM_THREADS','VECLIB_MAXIMUM_THREADS']:os.environ[name]='2'
+ sp=importlib.util.spec_from_file_location('_original_cache_verify_phase',SOURCE);m=importlib.util.module_from_spec(sp);sp.loader.exec_module(m);m.HERE=H;n=next(n for n in ast.parse(SOURCE.read_text()).body if isinstance(n,ast.FunctionDef)and n.name=='phase');code=ast.get_source_segment(SOURCE.read_text(),n);old="cap=(3 if kind=='compute' else 2)*(1<<30)";assert code.count(old)==1;code=code.replace(old,'cap=1<<30');old="command=['/Users/LOCAL_USER/Documents/项目/量化研究/.venv-qlib/bin/python','-B','-u',str(HERE/'recover.py'),kind,task]";assert code.count(old)==1;code=code.replace(old,"command=['/Users/LOCAL_USER/Documents/项目/量化研究/.venv-qlib/bin/python','-B','-u',str(HERE/'verify.py')]");exec(compile(code,str(SOURCE)+':existing_wire_only_verify','exec'),vars(m));m.phase(TASK,'verify');print(json.dumps(json.loads((H/'native'/TASK/'verify.exit.json').read_bytes())))

@@ -1,0 +1,117 @@
+{
+  "files": [
+    {
+      "name": "01_本机项目与实际代码.zip",
+      "status": "metadata_digest_match",
+      "expected_sha256": "ea93e9c45fc1eeb88d56afe0e45bc8b42a9eaf3cb967c0994fda6b0c26b169ca",
+      "expected_bytes": 70852347,
+      "id": "110PCKhdt1QOUuk9gzUCQlvwq_4dKFFxp",
+      "download_tested": false
+    },
+    {
+      "name": "02_T7进度与验收凭证.zip",
+      "status": "metadata_digest_match",
+      "expected_sha256": "b8b5770a0d67f62f8665a6e2acc71ea754b0554dba1e2e687249860658ff984c",
+      "expected_bytes": 6930421,
+      "id": "1N0lfUuV15SWzZQxtl0EraiCyA4-0j6w3",
+      "download_tested": false
+    },
+    {
+      "name": "03_四项外部组件与版本.zip.001",
+      "status": "metadata_digest_match",
+      "expected_sha256": "405c21e96c5e1271bb5b6e9e05863e8d11843728e4be3c15d4976cbb22cdc7cb",
+      "expected_bytes": 102760448,
+      "id": "1wdqhH94KdT38qHYCxMVxdivsLt9MiJS3",
+      "download_tested": false
+    },
+    {
+      "name": "03_四项外部组件与版本.zip.002",
+      "status": "metadata_digest_match",
+      "expected_sha256": "23acbae5cc16f31502e0a2035a14995653bc461897a1100f2ddbdb69bcd3a5ce",
+      "expected_bytes": 79248984,
+      "id": "1ZO2DrviKdv3ITLEvofyIQFNxxGBgK6Ew",
+      "download_tested": false
+    },
+    {
+      "name": "04_SEC原件与交易所资料.zip",
+      "status": "metadata_digest_match",
+      "expected_sha256": "913442134a891f125dd396e19759678534058d908f43fbddbdb6d3ac98a0f561",
+      "expected_bytes": 1012709848,
+      "id": "1GdJz-jRs-f6jUYn_Za4rsOIfUBhiIEjT",
+      "download_tested": false
+    },
+    {
+      "name": "05_SEC公开历史申报.zip",
+      "status": "metadata_digest_match",
+      "expected_sha256": "c9eb5a63cc75fd0bf0916eb924b10f8ea403ccac0ffc9b087a3b6e489830b7ec",
+      "expected_bytes": 3036060222,
+      "id": "1hBjM4lMdqjbP9gKqegTCBl8E62Rg-SvM",
+      "download_tested": false
+    },
+    {
+      "name": "06_SEC财务报表_1.zip",
+      "status": "metadata_digest_match",
+      "expected_sha256": "5ca884f08ac67f67ea10bd1837caa9b588d4fc763615f0199fe786090bcdc855",
+      "expected_bytes": 1402034164,
+      "id": "1Bq3ky8NR6cRxRPmGWYOVqVN7e9e6pkUo",
+      "download_tested": false
+    },
+    {
+      "name": "06_SEC财务报表_2.zip",
+      "status": "not_observed",
+      "expected_sha256": "8f81e275b6a175b54a651d6ad3bf2462b5a358a125dd257b0b5270e66ed7604a",
+      "expected_bytes": 1400122257,
+      "id": null,
+      "download_tested": false
+    },
+    {
+      "name": "06_SEC财务报表_3.zip",
+      "status": "metadata_digest_match",
+      "expected_sha256": "54981c0356f02ed6d367493ff4ddc3c4de94f0f693ceecba94473e41ca709464",
+      "expected_bytes": 1456686754,
+      "id": "1oBXGk9Z3pHLrcstzCGXy2drHef3CPzOB",
+      "download_tested": false
+    },
+    {
+      "name": "06_SEC财务报表_4.zip",
+      "status": "not_observed",
+      "expected_sha256": "b93b736884fef5bc7f2762d07b7572f5be4eab1e3bd632f9536882c794c01423",
+      "expected_bytes": 1450910218,
+      "id": null,
+      "download_tested": false
+    },
+    {
+      "name": "07_OSAP公开因子及说明.zip",
+      "status": "not_observed",
+      "expected_sha256": "e6308007226108581316ebdc7acaf73223d54aa8bc733c9ee43639d3db764fa1",
+      "expected_bytes": 6727285518,
+      "id": null,
+      "download_tested": false
+    },
+    {
+      "name": "08_程序清单补充与原始核验资料.zip",
+      "status": "metadata_digest_match",
+      "expected_sha256": "2a7be2d0a6ec39e113c8bcdd9ee40efe2aba98fc2576e91b40bdf29609cf506b",
+      "expected_bytes": 91213182,
+      "id": "1iNunO8c68kjDbqIPpT6Rc6Y5ZPewO_8k",
+      "download_tested": false
+    },
+    {
+      "name": "09_源文件校验与路径映射.zip",
+      "status": "metadata_digest_match",
+      "expected_sha256": "ae548233004355c3451e0ef04dcae49b707a560a8401ef3b87c6ac5d9322448e",
+      "expected_bytes": 47847867,
+      "id": "1VA-WomJJLskZhyuR3PIuHwrEfZBHn-2Q",
+      "download_tested": false
+    },
+    {
+      "name": "10_组件许可与配置补充.zip",
+      "status": "metadata_digest_match",
+      "expected_sha256": "03fcc02e5bed6deded624a38edd10baf947fc827909c5f80c4388ad898a8040c",
+      "expected_bytes": 26012,
+      "id": "1zeMTH7zXxaLNHPJs3IgdyGwalQBLZZRA",
+      "download_tested": false
+    }
+  ],
+  "full_restore_verified": false
+}

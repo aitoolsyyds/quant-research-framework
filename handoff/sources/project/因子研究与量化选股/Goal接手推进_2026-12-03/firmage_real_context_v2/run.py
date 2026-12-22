@@ -1,0 +1,3 @@
+from pathlib import Path
+import ast,importlib.util,json,hashlib
+HERE=Path(__file__).resolve().parent;source=HERE.parent/'fiscal_partial_recovery/supervise.py';spec=importlib.util.spec_from_file_location('_bounded_original_phase',source);s=importlib.util.module_from_spec(spec);spec.loader.exec_module(s);s.HERE=HERE;raw=source.read_text();node=next(n for n in ast.parse(raw).body if isinstance(n,ast.FunctionDef) and n.name=='phase');code=ast.get_source_segment(raw,node);old="cap=(3 if kind=='compute' else 2)*(1<<30)";assert code.count(old)==1;exec(compile(code.replace(old,'cap=1<<30'),str(source)+':oneGiB_reference_input','exec'),vars(s));s.phase('firmage.full2010-2025.context_v2','compute');s.phase('firmage.full2010-2025.context_v2','check')

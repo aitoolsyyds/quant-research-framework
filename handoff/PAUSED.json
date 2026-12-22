@@ -1,0 +1,7 @@
+{
+  "business": "paused",
+  "network": false,
+  "scheduler": false,
+  "trading": false,
+  "auto_install": false
+}

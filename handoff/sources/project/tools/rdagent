@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+
+project_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
+export LIMA_HOME="$project_dir/.quant-runtime/instances"
+lima="$project_dir/.quant-runtime/lima/bin/limactl"
+
+if [ "$("$lima" list rdq --format '{{.Status}}')" != "Running" ]; then
+    "$lima" start --tty=false rdq
+fi
+
+"$lima" shell --workdir /tmp rdq sh -c '
+    set -eu
+    export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
+    export QLIB_DOCKER_IMAGE=quant-qlib-cpu:0.9.7
+    export QLIB_DOCKER_BUILD_FROM_DOCKERFILE=false
+    export QLIB_DOCKER_ENABLE_GPU=false
+    export QLIB_DOCKER_SHM_SIZE=1g
+    mkdir -p "$HOME/quant-research"
+    cd "$HOME/quant-research"
+    exec "$HOME/quant-tools/rdagent/bin/rdagent" "$@"
+' rdagent "$@"

@@ -1,0 +1,775 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>澜川 · 选股研究</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1060px;padding:4vw;background:#f4f6f4;color:#192e32;font:16px/1.7 system-ui}header,.row{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}header{border-bottom:1px solid #c8d4cf;padding-bottom:20px}small,footer{color:#476267}h1,h2,p{margin:.6em 0}h1{font-size:clamp(26px,4vw,38px)}h2{font-size:20px}article,details{background:white;border:1px solid #dae2de;border-radius:12px;padding:20px;margin:15px 0}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:18px}button,input,select{font:inherit;padding:9px 16px;border-radius:8px;border:1px solid #497572;max-width:100%}button{background:#145a54;color:white;cursor:pointer}button:disabled{opacity:.6}summary{cursor:pointer;font-weight:600}strong{color:#944412}td,th{text-align:left;padding:9px 4px;border-bottom:1px solid #dce4df}table{width:100%;font-variant-numeric:tabular-nums;font-size:14px}code{overflow-wrap:anywhere}aside{background:#fff3de;padding:14px 20px;border-left:4px solid #cb802d}output{display:block;margin-top:12px}:focus-visible{outline:3px solid #a64916;outline-offset:4px}
+#history code{display:block;overflow-wrap:anywhere}#history summary{overflow-wrap:anywhere}#historyQuery{max-width:100%}#methods{overflow-x:auto}#methods table{min-width:620px}#gapReview small{display:block}</style>
+<header><div><a id="portalHome" href="/apps/web/selection">返回选股观察</a>　<small>澜川研究台　 /　 NASDAQ 普通股　 /　 隔离环境</small><h1>长短线选股研究</h1></div><button id="refresh">重新核对来源</button></header>
+<main><p id="state" role="status">准备检查来源</p>
+<p id="handoff" role="status" hidden></p>
+<details id="requests" hidden><summary>查中断的刷新请求</summary>
+<label>请求号 <input id="requestKey" size="34" maxlength="32" autocomplete="off"></label>
+<button id="lookup">只查回执</button><p id="requestStatus" role="status" style="overflow-wrap:anywhere"></p>
+查回执不会重新核对或恢复旧结果。需要重新检查时请用上方按钮。</details>
+<aside><strong>当前推荐不可用 · 两线均未获准排名</strong><br>当前合格池和候选数量均未知。待核当期资格、首次收件、展示许可及有效期。待数据线发布后重新核对。历史试排已过期，无法据此判断当前续持或退出。<div id="availability"></div></aside>
+<article><div id="calendarPlan" role="status"></div><h2>目录与行情收件</h2><div id="freshness" role="status"></div></article>
+<article aria-labelledby="received"><h2 id="received">数据线交接 · 2015–2020 开发段</h2>
+<div id="incoming" role="status">尚未核对独立发布</div></article>
+<section id="boards"></section>
+<article><h2>历史数据缺口</h2><p>核对来源后查看。按原观察池统计，保留缺件和异常。以下只用于核对历史覆盖，不能推断当时或当前的候选数。</p><div id="windows" role="status"></div></article>
+<article><h2>财报原件核对 · 2020 财年</h2>
+<p>先核对来源，再展开申报号查看年度金额和封面股类。只核对原报，不参与选股。首次公开、当年首收、永久证券键和连续资格仍待核。</p>
+<div id="filings" role="status"></div></article>
+<article><h2>存档公式核对 · 2020 年</h2>
+<p>仅供有效订阅期内本人本机使用。按两份原报的普通股上下文固定核对对象，按代码字母顺序展示。窗口末值除以首值再减 1。这里显示存档比率，不代表持有收益、当时可用信号或推荐。</p>
+<div id="personal" role="status"></div></article>
+<article id="researchPanel"><h2>历史研究候选 · 2015–2020</h2>
+<p>仅核对历史时点。缺独立用途回执时，候选数未知。历史名单不适用于当前决策，方法未独立验效。两种替换方法单独核验，不补入首选名单。</p>
+<div id="gapReview"></div><div id="research" role="status"></div></article>
+<article><h2>自行记录的持有项</h2>
+<p>选择期限和编号类型，同一类型可用逗号或空格分开。证券代码统一为大写，永久 ID 保留大小写。这里只核对当期依据，不读取账户、推断仓位或下单。服务版按本浏览器配置保存在本机独立数据库，移除后仍保留操作历史。清除浏览器站点数据会丢失访问标识，请先清除本机记录。离线版仅本页临时使用。</p>
+<label>持有期限 <select id="horizon"><option value="long">长线</option><option value="short">短线</option></select></label>
+<label>编号类型 <select id="noteKind"><option value="ticker">证券代码</option><option value="permanent">永久 ID</option><option value="legacy" hidden disabled>旧记录，类型未确认</option></select></label>
+<label for="held">证券代码或永久 ID</label>
+<input id="held" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="例如 TEST-A, TEST-B">
+<button id="addHolding" type="button">加入核对</button>
+<output id="action" for="held">待核 · 尚未输入</output>
+<div id="holdings"></div>
+<button type="button" id="saveReview" hidden disabled>保存本次待核记录</button>
+<p id="reviewHint" hidden>只在本机保存当前记录、核对时间、版本和待核原因。历史记录不会产生交易判断。修改持有项后可重新保存。</p>
+<details id="notesPanel"><summary>持有项操作记录</summary>
+<p>手工记录只供本人核对。编辑时可同时修改期限与编号。清除操作将删除此浏览器标识下的所有持有项及操作记录。</p>
+<button id="readNotes">重新读取记录</button> <button id="purgeNotes">清除本机持有记录</button>
+<div id="noteLog"></div></details>
+</article>
+<details><summary>练习选股与持有判断 · 仅合成样例</summary>
+<p>两期均为虚构数据，不读取上方持有记录。上期候选按永久编号跟踪。本期另对全池练习判断，前 20 名续持，完整评分后落榜才退出。并列时按永久 ID 升序。切换规则和异常后点击运行。</p>
+<label>规则 <select id="rule"><option value="momentum_12_1">长线动量</option><option value="gross_profit_assets">长线毛利资产比</option><option value="roc10_trend">短线追涨</option><option value="roc10_reversal">短线反转</option></select></label>
+<label>情形 <select id="scenario"><option value="normal">正常</option><option value="risk_gap">风险数据缺件</option><option value="missing">关键值缺失</option><option value="late">迟到收件</option><option value="ineligible">全部不合格</option><option value="empty">空池</option><option value="withdraw">撤回</option><option value="expired">已过期</option><option value="changed">原件改变</option></select></label>
+<button id="try">运行样例</button><p id="exampleStatus" role="status"></p><div id="follow"></div><div id="example"></div></details>
+<details><summary>核对记录与历史版本</summary><p>只读历史，含隔离故障验证。标题分列交接与旧档案状态。展开记录可对照时间上紧邻的上一次核对，筛选不会改变比较基准。</p>
+<label>检索 <input id="historyQuery" type="search" placeholder="日期、请求号、任务、版本或批号" autocomplete="off" disabled></label>
+<label>范围 <select id="historyKind" disabled><option value="all">全部核对</option><option value="failed">失败或撤回</option><option value="restored">恢复核对</option><option value="changed">版本切换</option><option value="legacy">早期记录</option></select></label>
+<button id="historyClear" disabled>清除筛选</button>
+<p id="historyCount" role="status"></p><button id="historyPrev" disabled>上一页</button> <button id="historyNext" disabled>下一页</button>
+<div id="history"></div></details>
+<details><summary>方法比较　2015–2020 开发段</summary>
+<p>前 20 与同期同一可评分池等权比较，保留缺价权重。以下为平均已知价格贡献差，单位为百分点。长线按月，短线按日。</p>
+<div id="methods" role="status"></div>
+<p>贡献差保留缺价席位权重。胜出只统计前 20 与同池两侧均完整的期数。单边 10 / 25 基点只是费用假设，未扣费。退市、权益、成交和总回报未核，五法均无独立有效性证明。</p></details>
+<details><summary>使用顺序与异常处理</summary><p>先检查两线时间和分母，再查看缺项。点击重新核对会读取数据线发布和旧冻结文件，核对来源摘要和适用范围，不拉取新行情。部分失败时按线检查来源与挂载，恢复后重试。同一摘要复用历史版本。NATR14 仅提示波动，流动性及公司行动待核。</p><p>短线观察后下一交易日收盘后锁定，长线月末锁定。信号必须早于下一次可行动开盘。未取得有效信号时不作持有判断。记录不会成为订单或真实仓位。</p></details></main>
+<footer>仅限内部诊断　·　正式自动调度关闭　·　无交易功能</footer>
+<script>
+const el=id=>document.getElementById(id)
+const add=(parent,tag,text)=>{let x=document.createElement(tag);x.textContent=text;parent.append(x);return x}
+function show(line,v){
+ const card=add(el('boards'),'article','')
+ add(card,'h2',line+'　历史诊断')
+ if(!v.ok){add(card,'strong',v.error);add(card,'p',v.last?'上次成功仅供历史追溯 '+v.last.checked+' / '+v.last.version.slice(0,12):'本次会话尚无成功版本');return}
+ const a=v.archive
+ add(card,'p','观察日 '+a.observation+' · C 级')
+ add(card,'small',a.stage+'。纽约截止 '+a.cutoff+'。当前信号时间未核。')
+ const table=add(card,'table',''),head=add(table,'tr','')
+ for(const t of ['试排规则','评分 / 原池','缺项'])add(head,'th',t)
+ for(const b of a.boards){const row=add(table,'tr','');for(const t of [b.name,b.scored+' / '+a.pool,b.missing])add(row,'td',t)}
+ add(card,'small','版本 '+a.version.slice(0,12)+' · 未独立验效')
+}
+const receiveLabels={partial:'一条线的来源缺失或改变，已隔离该线',missing:'未收到发布入口，待数据线发布',unreviewed:'已收到清单，独立用途待核',incomplete:'发布件缺失或不可读，请核对挂载和文件',expired:'发布已经过期，需重新核发',withdrawn:'发布已撤回，原版本停止展示',changed:'核对期间版本改变，请重新核对',invalid:'发布摘要、批次或格式不符，已隔离',diagnostic:'已核历史诊断，不能用于当前推荐'}
+function receive(box,item,event){
+ box.replaceChildren()
+ if(!item){add(box,'p','本次没有独立接收记录');return}
+ add(box,'p',receiveLabels[item.state]||'用途待核')
+ if(item.batch_id)add(box,'code',item.batch_id+' · '+item.sha256.slice(0,12))
+ if(event){
+   for(const [line,label] of [['long','长线'],['short','短线']]){
+     const prev=event.last_diagnostic?.[line],change=event.release_changes?.[line]
+     if(!item.lines?.[line] && prev)add(box,'p',label+'上次通过的历史诊断 · '+prev.checked+' · '+prev.batch_id+'。本次不展示旧数据。')
+     if(change==='restored'||change==='revised')add(box,'p',label+(change==='restored'?'已恢复核对':'已接收修订版'))
+   }
+ }
+ if(item.supersedes)add(box,'p','替代批次 '+item.supersedes)
+ if(item.review_required){
+   for(const [line,fields] of Object.entries(item.review_required)){
+     add(box,'p',(line==='long'?'长线':'短线')+' · '+(fields.length?'输入或用途发生变化，待独立复验':'未见相关字段变化，待核本版发布依据'))
+   }
+ }
+ if(!item.lines || !Object.keys(item.lines).length)return
+ const table=add(box,'table',''),head=add(table,'tr','')
+ for(const col of ['历史观察日','单项初筛 / 观察池','旧同池','池外'])add(head,'th',col)
+ for(const line of ['long','short']){
+   const label=line==='long'?'长线动量':'短线 ROC'
+   const x=item.lines[line],row=add(table,'tr','')
+   if(!x){add(row,'td',label);add(row,'td','未通过核对');continue}
+   const n=x.counts
+   for(const cell of [label+' · '+x.clock.observed,n.single+' / '+n.observed,n.common,n.outside])add(row,'td',cell)
+ }
+ add(box,'p','单项初筛只说明计算输入通过初步检查。旧同池另有比较条件。两线历史选股均未获准，实际信号可用时间未知。')
+ for(const [line,x] of Object.entries(item.lines)){
+   const d=add(box,'details',''),w=x.clock,n=x.counts
+   add(d,'summary',(line==='long'?'长线动量':'短线 ROC')+' · 时钟与缺口')
+   add(d,'p','纽约时间 · 回看 '+w.first+' 至 '+w.last+'，计划锁定 '+w.signal+'，最早行动 '+w.action+'，终点 '+w.end)
+   add(d,'p','单项通过、未进旧同池 '+n.single_only+' 条。只有最近交易所快照的记录 '+n.venue_snapshot_only+' 条，不能证明当时资格。')
+   const labels={IDENTITY_WINDOW:'身份存疑',PRICE_DISPUTE:'价格冲突',MISSING_PRICE:'缺价',REVISION:'修订待核',CLASS_WINDOW:'类别存疑',VOLUME_REVIEW:'成交量待核',PRODUCT_CLASS:'产品类别不符',VENUE_OR_STATUS:'交易所或状态异常'}
+   add(d,'p','初筛未通过 '+(n.observed-n.single)+' 条。'+Object.entries(labels).map(([k,v])=>v+' '+(x.gaps[k]||0)).join('，')+'。')
+   add(d,'small','NATR14 未核，不据此判断风险高低。规则版本 '+x.definition)
+ }
+ add(box,'small','C 级 · '+item.source_count+' 份来源 · 缺历史普通股资格、当时首次收件、来源许可及公司行动版本。补证并重新发布后再核。')
+}
+function displayCoverage(detail){
+ const panel=el('windows')
+ panel.replaceChildren()
+ if(detail?.state==='manual_only'){add(panel,'p','仅限有效订阅期内本人在本机服务版手动核对，离线版不含此补充包。');return}
+ if(detail?.state!=='coverage'){add(panel,'p','独立诊断包或原始批次待核。请核对发布状态后重试。');return}
+ add(panel,'small','仅限有效订阅期内本人本机核对 · '+detail.batch_id+' · 核对 '+detail.sources+' 份来源')
+ for(const key of ['long','short']){
+   const line=detail.lines[key],r=line.risk,p=line.prices
+   add(panel,'h3',(key==='long'?'长线':'短线')+' · '+line.date+' · 原观察池 '+line.observed)
+   add(panel,'p','仅有最近交易场所线索 '+line.identity.last_venue+' 项，具备当时资格时钟 '+line.identity.known_time+' 项。与冻结公式字段一致 '+line.exact+' 项。')
+   add(panel,'p','原数值筛查中，所需行情全部齐备 '+line.complete+' / '+line.screen+' 个编号，发现零成交 '+line.zero_bars+' 条。')
+   add(panel,'p','价格与成交量同时齐备 '+p.valid_required_ohlcv+' / '+p.required_bars+' 条。应有记录中缺失 '+p.missing_bars+' 条。旧共同池中出现零成交的编号 '+p.original_common_zero_volume_keys+' / '+line.old_common+'。')
+   add(panel,'p','NATR14 有数值 '+r.numeric+' 项，可用于判断 '+r.available+' / '+line.observed+' 项。'+(r.cutoff_after_lock?'来源截止晚于锁定 '+r.cutoff_after_lock+' 项。':'')+'均缺严格可用时点。')
+   add(panel,'small','计划锁定 '+line.clock+' · 锁定后有行情更新的编号 '+p.revised_after_lock+' 个 · 实际信号时间未知')
+ }
+}
+function displayReports(x){
+ const panel=el('filings')
+ panel.replaceChildren()
+ if(!x.reports){add(panel,'p','请在本地服务版核对原件。离线副本不保留逐份金额。');return}
+ if(x.sec.state!=='fields_only'){add(panel,'p','原件缺失、发布改变或用途待核。请核对独立发布后重试。');return}
+ add(panel,'small','独立核对 '+x.sec.batch_id+' · '+x.sec.sources+' 份来源 · 美元百万')
+ for(const r of x.reports){
+   const section=add(panel,'details','')
+   add(section,'summary',r.issuer+' · '+r.accession)
+   const v=r.amounts, dollars=n=>(n/1e6).toLocaleString('en-US')
+   add(section,'p','年结日 '+r.end+' · 纽约受理 '+r.accepted+'。信号时间未知。')
+   add(section,'p','收入 '+dollars(v.revenue)+' − 成本 '+dollars(v.cost)+' = 毛利 '+dollars(v.gp))
+   add(section,'p','期末总资产 '+dollars(v.assets)+' = 负债与权益合计 '+dollars(v.balance))
+   add(section,'p','封面普通股 · 排除 '+r.excluded+' 项债券，其中 '+r.same+' 项代码相同。')
+ }
+}
+function displayFreshness(f){
+ const node=el('freshness')
+ node.replaceChildren()
+ if(f?.state==='manual_only'){add(node,'p','请在本机服务版手动核对收件。');return}
+ if(f?.state!=='historical_receipt'){add(node,'p','目录或收件依据未核，不能沿用旧状态。核对独立发布后重试。');return}
+ const c=f.counts,t=f.transition
+ add(node,'strong','两线均不可用 · 仅反映收到时的状态')
+ for(const [key,title] of [['long','长线月末'],['short','短线交易日']]){
+   const w=f.windows?.[key]
+   if(w?.state!=='not_issued'||w.current!==false||w.actual_signal!==null||w.candidate_count!==null){
+     add(node,'p',title+' · 分线收件依据未核准，已停止展示。');continue
+   }
+   add(node,'h3',title+' · 截止前收件 '+w.timely+' / '+w.required)
+   add(node,'p','观察日 '+w.observed+'。只核对旧批次 11 份文件的收件日期，未核实价格内容。')
+   if(w.absent.length)add(node,'p','这批收件中缺少 '+w.absent.join('、')+'。')
+   if(w.late.length)add(node,'p','晚于截止 '+w.late.join('、')+'。')
+   add(node,'p','目录生成晚于截止。'+(w.action_missed?'核对收件时已错过计划开盘。':'当次收件早于计划开盘，仍缺同版资格与公司行动。')+'没有实际发布的信号。')
+   const plan=add(node,'details','')
+   add(plan,'summary','查看纽约与 UTC 计划时钟')
+   for(const [k,label] of [['cutoff','截止'],['planned_lock','计划锁定'],['action','行动边界'],['deadline','最晚失效边界']]){
+     add(plan,'p',label+' · 纽约 '+w.plan[k]+' · UTC '+w.utc[k])
+   }
+   add(plan,'small','仅供回看 '+w.as_of+' 的收件缺口。计划时间不代表实际可用或生效时间。')
+ }
+ add(node,'p','目录生成于纽约 '+f.created+'，本机收到于 '+f.captured+'。合计 '+f.total+' 条。')
+ add(node,'p','测试 '+c.test_issue+' · ETF 或 NextShares '+c.etf_or_nextshares+' · 其他股类或名称待查 '+c.other_class_or_name_requires_review+' · 普通股名称但状态待核 '+c.explicit_name_status_review+' · 普通股名称且状态 N '+c.name_only_status_N+'。其中 '+f.prior_matches+' 条与旧主档一致，不能据此确认资格。')
+ add(node,'p','与 '+f.preceding.slice(0,10)+' 目录相比，新增 '+t.new+' 条、缺失 '+t.absent+' 条、同码字段改变 '+t.same_symbol_changed+' 条。目录变化不能证明上市或退市。')
+ add(node,'p','原行情收件截至 '+f.last+'，原计划已于 '+f.expiry+' 失效。未见同套已验收件的交易日为 '+f.missing.join('、')+'。')
+ add(node,'small','旧主档收到于 '+f.master+' · 公司行动收到于 '+f.actions+'。需在同一窗口复核资格、行情、公司行动、时点及许可。重新核对只读取已发布证据。')
+}
+function displayChecks(x){
+ const target=el('personal')
+ target.replaceChildren()
+ if(x.personal?.state==='manual_only'){add(target,'p','请在本机服务版手动核对。离线版无个人数据。');return}
+ if(x.personal?.state!=='reconciled'){add(target,'p','来源、许可或原件未核准，已撤下存档结果。请核对独立发布后重试。');return}
+ add(target,'strong','已核对 '+x.personal.checks+' 个窗口 · '+x.personal.points+' 个输入点 · '+x.personal.sources+' 项来源')
+ add(target,'p','首次公开、首次接收、连续资格及完整公司行动仍待核。波动风险未知。不可用于排名、续持或退出。')
+ const review=x.risk_review
+ if(review?.state==='arithmetic_only'){
+   add(target,'strong','风险窗口已复算 · 风险水平未知')
+   for(const [line,w] of Object.entries(review.lines)){
+     add(target,'p',(line==='long'?'长线':'短线')+' · 每份原件核对 '+w.sessions+' 个交易日。'+(w.late?'来源截止晚于计划锁定。':'')+'缺首次可用依据，不能用于当时决策。')
+   }
+   add(target,'small','核对范围为 14 日 NATR 和近 20 日拆股调整成交股数中位数。未获准展示指标值。')
+ }else add(target,'p','风险核验依据不可用。已撤下窗口核对结论，风险仍未知。')
+ for(const row of x.archive_checks){
+   const box=add(target,'details','')
+   add(box,'summary',row.symbol+' · 原报 '+row.filing)
+   for(const w of row.windows){
+     const long=w.line==='long'
+     add(box,'h3',long?'长线 · 12–1 月动量':'短线 · 10 日 ROC')
+     add(box,'p',w.first+' 至 '+w.last+' · '+w.count+(long?' 个月末复权收盘价':' 个交易日收盘价')+' · '+w.basis)
+     add(box,'p','存档比率 '+w.ratio+'（'+(Number(w.ratio)*100).toFixed(4)+'%）')
+     add(box,'small','观察日 '+w.observation+' · 计划锁定 '+w.planned_lock+' · 锁定后有更新的记录 '+w.revised+' 条')
+   }
+ }
+}
+const researchMethods=[
+ ['long','long','momentum_12_1','长线 · 12–1 月动量'],
+ ['short','short','roc10_trend','短线 · ROC10 追涨'],
+ ['long_quality','long','gross_profit_assets','长线替换验证 · 年报毛利 / 总资产'],
+ ['short_reversal','short','roc10_reversal','短线替换验证 · ROC10 反转']
+]
+// Match rules.canon exactly for the receiver's ASCII keys, strings and safe integers.
+async function outputDigest(item){
+ function encode(v){
+   if(Array.isArray(v))return '['+v.map(encode).join(',')+']'
+   if(v!==null&&typeof v==='object')return '{'+Object.keys(v).sort().map(k=>encode(k)+':'+encode(v[k])).join(',')+'}'
+   if(typeof v==='number'&&!Number.isSafeInteger(v))throw Error()
+   return JSON.stringify(v).replace(/[^\x00-\x7e]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))
+ }
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(encode(item)))
+ return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')
+}
+function displayIssuer(v){
+ const box=add(el('gapReview'),'details','')
+ add(box,'summary','核对普通股申报与公司行动日期')
+ if(v.state!=='observation'){add(box,'p','发行人资料未核实。请核对独立发布并重试。');return}
+ add(box,'p',v.quarters+' 个季度共 '+v.sec_index_checks+' 份申报，含本机正文 '+v.original_documents_local+' 份和仅核网页封面 '+v.rendered_covers_only+' 份。仅证明申报时的股类，不能证明持续上市。')
+ for(const [index,archive] of v.date_conflicts)add(box,'p','申报日期有差异。索引 '+index+'，季度归档 '+archive+'。两者均不替代首次公开或本机首收。')
+ add(box,'p','归档受理时间比索引早 '+v.earlier+' 份，晚 '+v.later+' 份。财季末与归档期间不同 '+v.period_end_differences+' 份。')
+ add(box,'p',v.cash+' 笔现金声明中明确除息日 '+v.issuer_ex_dates+' 笔，另有拆股 '+v.split+' 次。核对截止日之后的支付计划 '+v.schedule_only+' 笔。日期不能证明到账或实际权益。')
+ add(box,'small','本机手动核对 · C 级 · 无排名或持有用途 · 发布 '+v.published+' · 清单 '+v.manifest.slice(0,12))
+}
+function displayPlan(plan,stamp){
+ const node=el('calendarPlan')
+ node.replaceChildren()
+ if(!plan||!stamp)return
+ add(node,'h2','核对时的计划窗口')
+ add(node,'small','核对时间 '+stamp+' · 仅据交易日历推算，无实际信号。跨过开盘或下一锁定点后，请重新核对。')
+ for(const [k,title] of [['long','长线'],['short','短线']]){
+   const v=plan[k]
+   if(v?.state!=='calendar_only'){add(node,'p',title+' · 日历未覆盖完整窗口，无法判断。');continue}
+   if(v.current!==false||v.signal!==null||v.candidate_count!==null||
+      !['missed_open','before_open'].includes(v.phase))throw Error()
+   add(node,'h3',title+' · 观察日 '+v.observed+' · '+(v.phase==='missed_open'?'已错过计划开盘':'核对时尚未到计划开盘'))
+   add(node,'p','需要 '+v.first+' 至 '+v.last+' 的 '+v.required+(k==='long'?' 个月末':' 个交易日')+'。'+
+     ({older_period:'下方收件属于更早一期，不能沿用覆盖数。',same_period:'下方收件对应相同观察日，仍缺资格和授权。',unknown:'没有可对照的同版收件。'}[v.receipt_relation]||'收件待核。'))
+   const details=add(node,'details','')
+   add(details,'summary','计划开盘 · 纽约 '+v.local.action)
+   for(const [field,label] of [['cutoff','截止'],['signal','计划锁定'],['action','计划开盘'],['end','计划失效']]){
+     add(details,'p',label+' · 纽约 '+v.local[field]+' · UTC '+v.utc[field])
+   }
+ }
+}
+let researchTimer,redrawResearch
+function clearResearch(){
+ clearTimeout(researchTimer)
+ redrawResearch=null
+ el('research').replaceChildren()
+}
+function displayResearch(items){
+ clearResearch()
+ const now=Date.now()
+ let next=Infinity
+ function valid(until){
+   const end=Date.parse(until)
+   if(!Number.isFinite(end)||end<=now)return false
+   next=Math.min(next,end)
+   return true
+ }
+ const target=el('research')
+ for(const [line,,,label] of researchMethods){
+   const item=items[line]
+   add(target,'h3',label)
+   if(item.current!==false||!['historical','historical_empty'].includes(item.selection)){
+     add(target,'p',(item.reason||'历史核验未通过')+'。未提供名单。')
+     continue
+   }
+   if(!valid(item.display_until)){
+     add(target,'p','历史展示许可已过期或无法核实，请重新核对来源。')
+     continue
+   }
+   if(item.candidate_count!==item.rows.length||item.scored!==item.pool||
+      (item.selection==='historical_empty')!==(item.rows.length===0))throw Error()
+   const u=item.universe, reasons={delisted:'退市',transferred:'转板',other_market:'其他市场',other_class:'非普通股'}
+   const counts=Object.entries(u.reasons)
+   if(!['full_xnas','limited_review'].includes(u.boundary)||u.unknown!==0||u.eligible!==item.pool||
+      u.total!==u.excluded+u.eligible||counts.some(([k,n])=>!Object.hasOwn(reasons,k)||!Number.isSafeInteger(n)||n<=0)||
+      counts.reduce((s,[,n])=>s+n,0)!==u.excluded||item.rows.length!==Math.min(u.eligible,item.configuration.top_k))throw Error()
+   add(target,'strong',item.status+' · '+(u.boundary==='limited_review'?'限定样本，不代表全市场':'Nasdaq 普通股全池'))
+   add(target,'p','应核 '+u.total+' · 已排除 '+u.excluded+' · 资格待核 '+u.unknown+' · 可评分 '+u.eligible+' · 入选 '+item.rows.length)
+   add(target,'small',(counts.length?counts.map(([k,n])=>reasons[k]+' '+n).join('、'):'无排除项')+' · 范围回执 '+u.counter.slice(0,12))
+   add(target,'p','观察日 '+item.observed+' · 截止 '+item.cutoff+' · 计划锁定 '+item.lock+' · 完成 '+item.completed)
+   add(target,'small','历史行动边界 '+item.action+' · 已失效 '+item.expires+' · 版本 '+item.version.slice(0,12)+' · 展示至 '+item.display_until)
+   for(const row of item.rows){
+     const box=add(target,'details','')
+     add(box,'summary',row.rank+'　'+row.ticker+' · 百分位 '+(100*Number(row.score)).toFixed(2))
+     const riskOK=row.risk_review&&valid(row.risk_until)
+     add(box,'p',row.reason+' · '+(riskOK?row.risk:'NATR14 未知 · 近20日拆股调整成交股数中位数未知 · 公司行动未知'))
+     if(riskOK)add(box,'small','风险数据可用 '+row.risk_available+' · 风险复核 '+row.risk_review.slice(0,12)+' · 展示至 '+row.risk_until)
+     add(box,'small','原值 '+row.raw+' · 数据可用 '+row.available_at+' · 来源 '+row.source_version+' · 依据 '+row.evidence.slice(0,12))
+   }
+ }
+ if(Number.isFinite(next)){
+   const redraw=()=>{if(redrawResearch===redraw)displayResearch(items)}
+   redrawResearch=redraw
+   researchTimer=setTimeout(redraw,Math.min(2147483647,Math.max(1,next-Date.now())))
+   researchTimer?.unref?.()
+ }
+}
+function displayMethods(m){
+ const target=el('methods')
+ if(m?.state!=='diagnostic'||m.grade!=='C'||m.rows.length!==5){
+   add(target,'p','冻结报告或独立复验未能核对，已撤下比较数字。');return
+ }
+ const table=add(target,'table','')
+ const header=add(table,'tr','')
+ for(const k of ['方法','平均差','中位差','前20完整期','有价席位','胜出/可比期'])add(header,'th',k)
+ for(const x of m.rows){
+   const row=add(table,'tr','')
+   for(const k of ['name','mean','median','top','coverage','pairs'])add(row,'td',x[k])
+ }
+ add(target,'small','C 级历史诊断 · 报告 '+m.report.slice(0,12)+' · 独立复验 '+m.independent.slice(0,12))
+}
+function displayGaps(g){
+ const target=el('gapReview')
+ if(g?.state!=='not_issued'){add(target,'p','用途缺件记录未核实，待本机重读。');return}
+ add(target,'p','历史与当期的长短线信号均未发布（0 / 4）。下列数字只用于核对拆股调整股数。')
+ for(const key of ['long','short']){
+   const v=g.lines[key]
+   add(target,'small',(key==='long'?'长线':'短线')+' · '+v.cells+' 个成交量记录中，正小数 '+v.fractional+' 个，其中科学记数法 '+v.scientific+' 个。零量 '+v.zero+' 个。')
+ }
+ add(target,'p','保留原始精度。拆股调整量不能当作当日实际成交股数。极小量对应的拆股和股类仍待核。')
+}
+function clearHistory(){
+ el('history').replaceChildren()
+ el('historyCount').textContent=''
+ for(const id of ['historyQuery','historyKind','historyPrev','historyNext','historyClear']){
+   const field=el(id)
+   field.disabled=true
+   field.onclick=field.onchange=field.oninput=null
+ }
+}
+function displayHistory(events){
+ const query=el('historyQuery'),kind=el('historyKind'),back=el('historyPrev'),next=el('historyNext'),reset=el('historyClear')
+ const pageSize=12
+ let page=0
+ const results=el('history'),counter=el('historyCount')
+ const checked=e=>e.integrity==='verified'&&e.audit&&e.version_key
+ const rows=events.map((e,i)=>{
+   const before=events[i-1]
+   const changes=Object.values(e.release_changes||{})
+   const restored=changes.includes('restored')
+   const failed=e.integrity==='invalid'||e.status!=='verified'||(e.release_state&&e.release_state!=='diagnostic')||changes.includes('isolated')
+   const changed=checked(e)&&(!before||!checked(before)||before.version_key!==e.version_key)
+   const label=e.integrity==='invalid'?'版本失效':restored?'恢复核对':changes.includes('revised')?'修订版':receiveLabels[e.release_state]||'早期交接状态未知'
+   const search=[e.checked,e.request_id,e.from_request,e.task,e.version_key,e.incoming?.batch_id,label].filter(Boolean).join(' ').toLowerCase()
+   return {e,before,failed,restored,changed,label,search}
+ }).reverse()
+ function compare(box,e,before){
+   if(!checked(e)||!before||!checked(before)){
+     add(box,'small','缺少相邻的两份完整版本，无法比较。')
+     return
+   }
+   if(e.version_key===before.version_key){
+     add(box,'small','与上次核对使用同一版本。刷新时间分别保留。')
+     return
+   }
+   const a=before.audit,b=e.audit,diff=[]
+   const files=[...new Set([...Object.keys(before.code),...Object.keys(e.code)])].filter(name=>before.code[name]!==e.code[name]).sort()
+   if(files.length)diff.push('程序或合同 '+files.join('、'))
+   if(before.release_state!==e.release_state)diff.push('交接状态')
+   for(const [key,text] of Object.entries({calendar_plan:'计划窗口',data:'来源及用途',archive:'历史档案',output_digest:'接收内容',issuer_digest:'申报与行动',personal_digest:'存档公式',risk_review_digest:'风险核对',methods_digest:'方法比较',coverage_digest:'覆盖',gap_digest:'用途缺件',freshness_digest:'收件时点',sec:'财报依据',research_meta:'历史候选核验'})){
+     if(JSON.stringify(a[key])!==JSON.stringify(b[key]))diff.push(text)
+   }
+   for(const line of ['long','short']){
+     if(JSON.stringify(a.rules?.[line])!==JSON.stringify(b.rules?.[line]))diff.push((line==='long'?'长线':'短线')+'规则、时钟或观察池')
+   }
+   add(box,'p','与上次 '+before.checked+'（'+before.version_key.slice(0,12)+'）比较，'+(diff.length?'变动项包括 '+diff.join('，'):'版本摘要不同，具体差异待核')+'。')
+ }
+ function draw(){
+   const term=(query.value||'').trim().toLowerCase(),filter=kind.value||'all'
+   const found=rows.filter(v=>(filter==='all'||(filter==='legacy'?v.e.integrity==='legacy':v[filter]))&&v.search.includes(term))
+   page=Math.max(0,Math.min(page,Math.ceil(found.length/pageSize)-1))
+   const start=page*pageSize,end=Math.min(found.length,start+pageSize)
+   back.disabled=!page
+   next.disabled=end===found.length
+   results.replaceChildren()
+   counter.textContent=found.length?'匹配 '+found.length+' / '+rows.length+' 次核对，显示第 '+(start+1)+'–'+end+' 条。':'没有匹配的核对记录。请更换关键词或清除筛选。'
+   for(const {e:item,before,label} of found.slice(start,end)){
+     const box=add(results,'details','')
+     add(box,'summary',item.checked+' · '+label+' · 旧档案'+({verified:'已核',partial:'部分失败',failed:'核对失败'}[item.status]||'待核'))
+     if(item.integrity==='invalid'){add(box,'strong','版本原件缺失或已变动，本条停止展示。');continue}
+     compare(box,item,before)
+     if(checked(item)){
+       const a=item.audit
+       add(box,'p','手动核对 · 实际信号未发布 · 仅供回看，不沿用为当前结果。')
+       add(box,'code','任务 '+item.task)
+       if(item.request_id)add(box,'code',(item.entry==='selection'?'选股观察':'研究台')+'请求 '+item.request_id)
+       if(item.from_request)add(box,'code','跳转引用的入口请求 '+item.from_request)
+       if(item.calendar_checked&&a.calendar_plan){
+         for(const [key,name] of [['long','长线'],['short','短线']]){
+           const v=a.calendar_plan[key]
+           add(box,'small',name+' · '+(v.state==='calendar_only'?'计划观察日 '+v.observed+' · '+(v.phase==='missed_open'?'核对时开盘已过':'核对时尚未开盘'):'计划待核'))
+         }
+       }
+       if(item.display_digest)add(box,'code','当次展示摘要 '+item.display_digest)
+       if(a.data?.sha256)add(box,'code','输入清单 '+a.data.sha256)
+       if(a.output_digest)add(box,'code','接收内容 '+a.output_digest)
+       if(a.data?.allowed_uses?.length)add(box,'small','当次用途 '+a.data.allowed_uses.join('、'))
+       const pins=add(box,'details','')
+       add(pins,'summary','程序和合同摘要（'+Object.keys(item.code).length+'）')
+       for(const [name,pin] of Object.entries(item.code))add(pins,'code',name+' '+pin)
+     }
+    if(item.integrity==='legacy')add(box,'small','早期记录 · 仅存当次回执，未绑定完整程序存档。')
+    if(item.audit){
+      add(box,'p','诊断版本 · '+item.audit.scope+' · 该诊断用途未授权排名及持有判断')
+      add(box,'code',item.version_key)
+      const changes={received:'初次接收',restored:'恢复',unchanged:'与上次相同',revised:'修订版',isolated:'停止展示',unavailable:'未接收'}
+      for(const [line,change] of Object.entries(item.release_changes)){
+        const rule=item.audit.rules[line],name=line==='long'?'长线':'短线'
+        add(box,'p',name+' · '+changes[change]+(rule?' · '+rule.rule+' · 观察日 '+rule.clock.observed+' · 计划锁定 '+rule.clock.signal:''))
+        if(rule){
+          add(box,'small','定义 '+rule.definition+' · 应有键摘要 '+rule.pool_digest.slice(0,12))
+          add(box,'p','输入期 '+rule.clock.first+' 至 '+rule.clock.last+' · 截止 '+rule.clock.cutoff+' · 计划行动 '+rule.clock.action+' · 最晚失效 '+rule.clock.end)
+        }
+      }
+      if(item.audit.sec)add(box,'p','原报核对 · '+(item.audit.sec.batch_id||'未核准')+' · 仅保留当次状态')
+      if(item.audit.data.review_sha256)add(box,'p','用途核验回执 '+item.audit.data.review_sha256.slice(0,16)+' · 只读历史记录')
+    }
+    for(const [line,v] of Object.entries(item.lines)){
+      add(box,'p',(line==='long'?'长线':'短线')+' · '+(v.ok?v.archive.cutoff+' · 历史原池 '+v.archive.pool:v.error))
+      if(v.ok)add(box,'code',v.archive.version)
+    }
+    if(item.incoming){add(box,'small','当次交接记录 · 仅供追溯');receive(add(box,'div',''),item.incoming)}
+    add(box,'p','任务 '+item.task.slice(0,12)+' · 程序 '+item.code['portal.py'].slice(0,12))
+ 
+   }
+ }
+ function first(){page=0;draw()}
+ back.onclick=()=>{page--;draw()}
+ next.onclick=()=>{page++;draw()}
+ reset.onclick=()=>{query.value='';kind.value='all';first()}
+ query.oninput=kind.onchange=first
+ query.disabled=kind.disabled=reset.disabled=false
+ first()
+}
+function compareEntry(events,x,origin){
+ const source=events.filter(e=>e.request_id===origin)
+ const dest=events.filter(e=>e.request_id===x.request_id)
+ const start=events.indexOf(source[0]),end=events.indexOf(dest[0])
+ if(source.length!==1||dest.length!==1||start>=end||source[0].entry!=='selection'||
+    source[0].integrity!=='verified'||dest[0].entry!=='desk'||dest[0].from_request!==origin||
+    x.from_request!==origin||dest[0].checked!==x.checked)return '未能核实入口回执。'
+ const same=e=>e.integrity==='verified'&&e.task===x.task&&e.version_key===x.version_key&&
+     e.release_state===x.release_state&&e.status===x.status
+ const prefix='选股观察 '+source[0].checked+' · '
+ if(!same(source[0]))return prefix+'两次核对版本或状态不同。'
+ if(!events.slice(start+1,end).every(same))return prefix+'期间有版本变动、撤回或未核记录，不能视为连续有效。'
+ return prefix+'两次核对的任务、版本和状态一致。'
+}
+async function refresh(){
+ let stage='sources'
+ const origin=serviceNotes&&typeof location!=='undefined'?location.search?.match(/^[?]from=([a-f0-9]{32})$/)?.[1]:null
+ el('handoff').hidden=true
+ el('handoff').textContent=''
+ const key=serviceNotes?crypto.randomUUID().replaceAll('-',''):''
+ el('methods').replaceChildren();el('gapReview').replaceChildren()
+ clearResearch();el('researchPanel').hidden=!serviceNotes
+ clearHistory()
+ el('calendarPlan').replaceChildren();el('freshness').replaceChildren();el('personal').replaceChildren();el('windows').replaceChildren();el('filings').replaceChildren()
+ refreshHeld(null);el('availability').replaceChildren();el('incoming').textContent='核对中…';el('refresh').disabled=true;el('boards').replaceChildren();el('state').textContent='正在核对来源…'
+ try{
+ const res=await fetch('/refresh',{headers:{'X-MVP':'1','X-MVP-Request':key,...(origin?{'X-MVP-From':origin}:{})},signal:AbortSignal.timeout(20000)})
+ if(!res.ok)throw Error()
+ const x=await res.json()
+ if(serviceNotes&&x.request_id!==key)throw Error()
+ stage='history'
+ const response=await fetch('/history',{headers:{'X-MVP':'1'},signal:AbortSignal.timeout(20000)})
+ if(!response.ok)throw Error()
+ const events=await response.json()
+ if(!Array.isArray(events))throw Error()
+ if(serviceNotes){
+   const same=events.filter(e=>e.checked===x.checked&&e.task===x.task)
+   if(same.length!==1||same[0].integrity!=='verified'||!x.version_key||
+      events.slice(events.indexOf(same[0])+1).some(e=>e.version_key!==x.version_key||e.integrity!=='verified'||e.release_state!==x.release_state||e.task!==x.task)||
+      same[0].version_key!==x.version_key||same[0].status!==x.status||
+      same[0].release_state!==x.release_state||same[0].code['index.html']!==x.code['index.html'])throw Error()
+ }
+ stage='display'
+ if(serviceNotes){
+   const record=events.find(e=>e.checked===x.checked&&e.task===x.task)
+   const {display_digest,...body}=x
+   if(!display_digest||display_digest!==record.display_digest||display_digest!==await outputDigest(body)||
+      x.current!=='unavailable'||x.hold!=='pending'||!Array.isArray(x.candidates)||x.candidates.length)throw Error()
+   for(const obj of [x.research,x.research_meta,record.audit?.research_meta])
+     if(Object.keys(obj).length!==researchMethods.length)throw Error()
+   for(const [line,horizon,rule] of researchMethods){
+     const proof=record.audit?.research_meta?.[line],meta=x.research_meta[line],item=x.research[line]
+     if(!proof||item.line!==horizon||item.rule!==rule||item.current!==false||
+        (item.selection!=='unavailable'&&item.configuration?.rule!==rule)||
+        proof.output!==await outputDigest(item)||['output','selection','review','version'].some(k=>proof[k]!==meta[k])||
+        proof.selection!==item.selection||proof.review!==(item.review??null)||proof.version!==(item.version??null))throw Error()
+   }
+   if(record.audit.methods_digest!==x.methods_digest||record.audit.gap_digest!==x.gap_digest)throw Error()
+   if(record.audit.issuer_digest!==x.issuer_digest||await outputDigest(x.issuer)!==x.issuer_digest)throw Error()
+   if(JSON.stringify(record.audit.calendar_plan)!==JSON.stringify(x.calendar_plan)&&
+      await outputDigest(record.audit.calendar_plan)!==await outputDigest(x.calendar_plan))throw Error()
+   displayPlan(x.calendar_plan,x.calendar_checked)
+   displayGaps(x.gaps);displayIssuer(x.issuer);displayResearch(x.research)
+ }
+ displayMethods(x.methods);displayFreshness(x.freshness);displayChecks(x);displayCoverage(x.coverage);displayReports(x);refreshHeld(x);receive(el('incoming'),x.incoming,x)
+ for(const [line,v] of Object.entries(x.availability)){
+   const label=line==='long'?'长线':'短线'
+   add(el('availability'),'p',label+' · '+v.reason+'。'+(v.history_only?'上次历史诊断核验 '+v.history_only.checked:'尚无历史诊断接收记录'))
+ }
+ show('长线',x.lines.long);show('短线',x.lines.short)
+ displayHistory(events)
+ if(origin){
+   el('handoff').textContent=compareEntry(events,x,origin)+' 本页仅展示研究台本次核对结果，可在历史中检索入口请求 '+origin
+   el('handoff').hidden=false
+ }
+ el('state').textContent=({verified:'两份历史来源核对成功',partial:'部分来源失败',failed:'两份来源失败'})[x.status]+' · 02 交接 '+(receiveLabels[x.release_state]||'待核')+' · '+x.checked+' · 任务 '+x.task.slice(0,12)
+ }catch{el('methods').replaceChildren();el('gapReview').replaceChildren();clearResearch();clearHistory();el('calendarPlan').replaceChildren();el('freshness').replaceChildren();el('personal').replaceChildren();el('windows').replaceChildren();el('filings').replaceChildren();refreshHeld(null);el('availability').replaceChildren();el('incoming').textContent='当前收件状态未知，已停止展示';el('boards').replaceChildren();el('state').textContent=stage==='history'?'未能核实本次历史回执，已撤下结果。请重新核对来源。':stage==='display'?'结果读取异常，请检查版本并重试。':'未能完成核对，请检查本机服务与来源。'
+ if(key){
+   el('requests').open=true
+   el('requestKey').value=key
+   el('requestStatus').textContent='本次请求 '+key+'。请先查回执。'
+ }
+ }
+ finally{el('refresh').disabled=false}
+}
+const temporaryHoldings=new Map()
+let latestStatus=null
+const serviceNotes=typeof location!=='undefined'&&location.protocol==='http:'&&location.hostname==='127.0.0.1'
+let notesVersion=null,editing=null,writing=false
+function resetEdit(){
+ editing=null;if(el('noteKind').value==='legacy')el('noteKind').value='ticker';el('held').value='';el('addHolding').textContent='加入核对'
+}
+function noteLabel(h){
+ const type=h.kind==='permanent'?'永久 ID':h.kind==='ticker'?'证券代码':'旧记录，类型未确认'
+ return (h.line==='long'?'长线':'短线')+' · '+type+' · '+h.id
+}
+function noteIdentity(h){
+ if(h.kind==='permanent')return '编号按原样保存，尚未核对证券及生效区间。'
+ if(h.kind==='ticker')return '代码可能更名或被复用，不能仅按代码确认同一证券。'
+ return '旧记录没有编号类型。点修改，选择类型并核对原始大小写后保存。'
+}
+function noteIndex(h){return [h.line,h.kind||'legacy',h.id].join('|')}
+function noteKey(){
+ const k='research-notes-v1'
+ let token=localStorage.getItem(k)
+ if(!token){
+   token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('')
+   localStorage.setItem(k,token)
+ }
+ return token
+}
+async function notes(op,values={}){
+ if(writing)return
+ if(op!=='read'&&notesVersion===null){el('action').textContent='请先重新读取持有记录。';return}
+ writing=true
+ for(const id of ['held','horizon','noteKind','addHolding','purgeNotes','readNotes','saveReview'])el(id).disabled=true
+ try{
+   const request=op==='read'?{op}:{op,revision:notesVersion,...values}
+   const response=await fetch('/holdings',{method:'POST',headers:{'Content-Type':'application/json','X-Local-Notes':noteKey()},body:JSON.stringify(request),signal:AbortSignal.timeout(7000)})
+   if(!response.ok)throw Error(String(response.status))
+   const data=await response.json()
+   temporaryHoldings.clear()
+   for(const h of data.items)temporaryHoldings.set(noteIndex(h),h)
+   notesVersion=data.revision
+   resetEdit()
+   refreshHeld(latestStatus)
+   const log=el('noteLog')
+   log.replaceChildren()
+   for(const step of [...data.history].reverse()){
+     if(step.op==='review'){
+       const ref=step.review.reference
+       const box=add(log,'details','')
+       add(box,'summary',step.at+' · 待核 '+step.items.length+' 项 · 持有记录版本 '+step.revision)
+       add(box,'p','历史核对时间 '+ref.checked+' · 不代表当前状态')
+       for(const h of step.items){
+         const v=step.review.states[h.line]
+         add(box,'p',noteLabel(h)+' · 待核 · '+v.reason+'。无获准的当期依据。')
+       }
+       add(box,'code','任务 '+ref.task)
+       add(box,'code','版本 '+ref.version_key)
+       continue
+     }
+     add(log,'p',step.at+' · '+({edit:'修改',remove:'移除',add:'加入'})[step.op]+' '+(step.old?noteLabel(step.old):'')+(step.op==='edit'?' → ':'')+step.items.map(noteLabel).join('、'))
+   }
+   if(!data.history.length)add(log,'p','暂无持有操作。')
+   const msg=op==='add'?'新增 '+data.changed+' 项，重复 '+(values.items.length-data.changed)+' 项':({review:data.changed?'已保存待核记录':'本次记录已保存，无重复写入',read:'已读取',purge:'已清除',edit:'已核对修改',remove:'已移除'})[op]
+   el('action').textContent=msg+' · 本机 '+data.items.length+' 项待核 · 版本 '+notesVersion
+ }catch(e){
+   if(e.message==='412'){
+     refreshHeld(null)
+     el('action').textContent='核对版本已更新或未能验证，本次未保存。请重新核对来源。'
+     return
+   }
+   notesVersion=null
+   temporaryHoldings.clear();refreshHeld(latestStatus);el('noteLog').replaceChildren()
+   el('action').textContent=(e.message==='409'?'其他页面已更新。':e.message==='400'?'编号重复或输入无效。':'持有记录读写未确认。')+'请展开操作记录重新读取，核实后再操作。'
+ }finally{
+   writing=false
+   for(const id of ['held','horizon','noteKind','addHolding','purgeNotes','readNotes','saveReview'])el(id).disabled=false
+   reviewButton()
+ }
+}
+function reviewButton(){
+ el('saveReview').disabled=writing||!latestStatus?.version_key||!temporaryHoldings.size||notesVersion===null||!!editing
+}
+el('saveReview').hidden=el('reviewHint').hidden=!serviceNotes
+el('saveReview').onclick=()=>{
+ if(el('saveReview').disabled)return
+ const {task,checked,version_key}=latestStatus
+ return notes('review',{reference:{task,checked,version_key}})
+}
+el('readNotes').onclick=()=>notes('read')
+el('purgeNotes').onclick=()=>{if(confirm('确认清除此浏览器标识下的全部持有项和操作历史？清除后不可恢复。'))notes('purge',{confirm:true})}
+el('notesPanel').hidden=!serviceNotes
+function refreshHeld(event){
+ latestStatus=event
+ reviewButton()
+ const list=el('holdings')
+ list.replaceChildren()
+ for(const [key,h] of temporaryHoldings){
+   const state=event?.availability?.[h.line]
+   const box=add(list,'article',''),head=add(box,'div','')
+   head.className='row'
+   const label=noteLabel(h)
+   add(head,'strong',label+' · 待核')
+   add(box,'p',noteIdentity(h))
+   if(serviceNotes){
+     const edit=add(head,'button','修改 '+label)
+     edit.onclick=()=>{
+       if(writing)return
+       editing=h;reviewButton();el('held').value=h.id;el('horizon').value=h.line;el('noteKind').value=h.kind||'legacy'
+       el('addHolding').textContent='保存修改';el('action').textContent='修改 '+label+'，按 Esc 取消'
+       el('held').focus()
+     }
+   }
+   const del=add(head,'button','移除 '+label)
+   del.type='button'
+   del.onclick=()=>{
+     if(serviceNotes)return notes("remove",{old:h})
+     temporaryHoldings.delete(key);refreshHeld(latestStatus)
+     el('action').textContent='已从本页移除 '+label+'，未改变实际持仓。'
+     el('held').focus()
+   }
+   add(box,'p',(state?state.reason:'接收状态未知')+'。无法确认当期资格及有效排名，无续持或退出判断。')
+   add(box,'p','仅当本期身份、用途、完整排名和时点均已核准时，仍在前 20 才可续持，能完整评分但落榜才可退出。缺件、撤回或过期即待核。')
+   add(box,'small',state?'核对时间 '+event.checked+' · 任务 '+event.task.slice(0,12)+' · '+state.next_check:'重新核对来源后再查看。')
+ }
+}
+el('held').oninput=e=>el('action').textContent=e.target.value.trim()?'待核 · 按回车加入核对':'待核 · 尚未输入'
+el('addHolding').onclick=()=>{
+ const raw=el('held').value.trim()
+ const ids=raw.split(/[，,、\s]+/u).filter(Boolean)
+ if(!ids.length||ids.some(id=>!/^[A-Za-z0-9][A-Za-z0-9:._/-]{0,63}$/.test(id))){
+   el('action').textContent='格式有误。本次未加入，请用字母或数字开头，每项不超过 64 个字符。';return
+ }
+ const line=el('horizon').value,kind=el('noteKind').value||'ticker'
+ if(!['ticker','permanent'].includes(kind)){el('action').textContent='请先选择编号类型，并确认原始大小写。';return}
+ const items=ids.map(id=>({line,kind,id:kind==='ticker'?id.toUpperCase():id}))
+ if(serviceNotes){
+   if(editing&&ids.length!==1){el('action').textContent='修改时仅填一个编号。';return}
+   return editing?notes('edit',{old:editing,new:items[0]}):notes('add',{items})
+ }
+ let added=0
+ for(const item of items){
+   const key=noteIndex(item)
+   if(temporaryHoldings.has(key))continue
+   temporaryHoldings.set(key,item);added++
+ }
+ el('held').value=''
+ refreshHeld(latestStatus)
+ el('action').textContent='新增 '+added+' 项，重复 '+(ids.length-added)+' 项。本页共 '+temporaryHoldings.size+' 项待核。'
+}
+el('held').onkeydown=e=>{if(e.key==='Escape'&&editing){resetEdit();reviewButton();el('action').textContent='已取消修改';return}if(e.key==='Enter'&&!e.isComposing){e.preventDefault();el('addHolding').click()}}
+function followCandidates(x){
+ const f=x.follow,keys=['续持','退出','待核']
+ if(f.current!==false||f.rule!==el('rule').value||f.observed!==x.clock.observed||
+    f.cutoff!==x.cutoff||f.signal!==x.signal||f.expires!==x.clock.end||
+    new Set(f.rows.map(r=>r.id)).size!==f.rows.length||f.rows.length!==20||
+    f.version!==(x.version??null))throw Error()
+ for(const k of keys)if(f.counts[k]!==f.rows.filter(r=>r.decision===k).length)throw Error()
+ const box=add(el('follow'),'details','')
+ add(box,'summary','跟踪上期 '+f.rows.length+' 个候选 · '+keys.map(k=>k+' '+f.counts[k]).join(' · '))
+ add(box,'p','模拟观察日 '+f.previous+' → '+f.observed+' · 上期版本 '+f.prior_version.slice(0,12)+' · 本期版本 '+(f.version?.slice(0,12)||'当前不可用'))
+ add(box,'small','样例核对 '+f.as_of+' · 截止 '+f.cutoff+' · 计划锁定 '+f.signal+' · 最晚失效 '+f.expires)
+ for(const r of f.rows){
+   if(!keys.includes(r.decision)||r.previous_rank!==f.rows.indexOf(r)+1)throw Error()
+   if(r.decision==='待核'){
+     if(r.rank!==null)throw Error()
+   }else{
+     const proof=x.hold_evidence?.[r.id]
+     if(!f.version||!proof||proof.rank!==r.rank||proof.evidence!==r.evidence||
+        proof.reason!==r.reason||proof.available_at!==r.available_at||!x.hold[r.id].startsWith(r.decision))throw Error()
+   }
+   add(box,'p',r.id+' · 上期第 '+r.previous_rank+' 名 → '+r.decision+' · '+r.reason)
+ }
+ add(el('follow'),'h3','本期全池判断练习')
+}
+el('try').onclick=async()=>{
+ const target=el('example'),status=el('exampleStatus')
+ el('follow').replaceChildren();target.replaceChildren();status.textContent='正在核对样例…'
+ for(const id of ['try','rule','scenario'])el(id).disabled=true
+ try{
+ const x=await (await fetch('/example/'+el('rule').value+'/'+el('scenario').value,{headers:{'X-MVP':'1'},signal:AbortSignal.timeout(5000)})).json()
+ followCandidates(x)
+ status.textContent='合成演示 · '+x.rule+' · '+x.status+' · '+(x.availability.candidate_count===null?'无法判断入选数':x.availability.candidate_count+' 个入选')
+ if(!x.rows.length){
+ if(x.availability.selection==='ineligible')add(target,'p','观察 22 个编号，符合范围 0 个。')
+ else if(x.availability.selection==='late')add(target,'p','有 1 / 22 条在截止后才接收，保留缺口，不以其余记录补位。')
+ else if(x.rejected)for(const [k,v] of Object.entries(x.rejected))add(target,'p',k+' · '+v+' · 可评分 '+x.scored+' / '+x.pool+'，不递补。')
+ add(target,'p',(x.availability.candidate_count===null?'无法判断候选，':'无候选，')+'持有项待核。可切换正常情形重新检查。');return}
+ add(target,'p','纽约时间 · 观察日 '+x.clock.observed+' · 可行动 '+x.clock.action+' · 终点 '+x.clock.end)
+ if(el('rule').value!=='gross_profit_assets')add(target,'p','价格输入从 '+x.clock.first+' 至 '+x.clock.last)
+ add(target,'p','样例截止 '+x.cutoff+' · 信号 '+x.signal+' · 版本 '+x.version.slice(0,12))
+ if(el('scenario').value==='risk_gap')add(target,'p','前 3 项依次缺少波动历史、成交股数或风险数据的权益依据。对应提示为未知，排序与持有判断不变。')
+ for(const row of x.rows){
+ const box=add(target,'details','')
+ add(box,'summary',row.rank+'　'+row.id+'　百分位 '+(100*Number(row.score)).toFixed(2)+'　'+x.hold[row.id])
+ add(box,'small',x.hold_evidence[row.id].reason+' · 判断最晚失效 '+x.hold_evidence[row.id].expires)
+ add(box,'p',row.reason+'。'+row.risk+'。仅供练习，方法未独立验效。')
+ const risk=row.risk_detail
+ if(risk&&risk.source){
+   add(box,'p','风险核对 · '+risk.first+' 至 '+risk.end+' 共 '+risk.sessions+' 个交易日 · 拆股调整美元价格 · 仅提示，不参与排名或持有判断')
+   if(risk.natr_pct!==null)add(box,'small','Wilder ATR '+risk.atr+' ÷ 收盘 '+risk.last_close+' × 100 · 原件 '+risk.source.slice(0,12))
+ }
+ add(box,'small','数据最早可用 '+row.available_at+' · '+(row.window_length?row.window_length+' 个核验时点':'一份年报')+' · 输入版本 '+row.source_version+' · 依据 '+row.evidence.slice(0,12))
+ }
+ for(const [id,action] of Object.entries(x.hold))if(action.startsWith('退出')){
+   const detail=x.hold_evidence[id]
+   add(target,'p',id+' · '+action+' · '+detail.reason+'。'+detail.formula+'。数据可用 '+detail.available_at+' · 最晚失效 '+detail.expires+' · 依据 '+detail.evidence.slice(0,12))
+ }
+ }catch{el('follow').replaceChildren();target.replaceChildren();status.textContent='样例读取失败，持有项待核。'}
+ finally{for(const id of ['try','rule','scenario'])el(id).disabled=false}
+}
+for(const id of ['rule','scenario'])el(id).onchange=()=>{el('follow').replaceChildren();el('example').replaceChildren();el('exampleStatus').textContent='请重新运行样例'}
+el('requests').hidden=!serviceNotes
+el('lookup').onclick=async()=>{
+ const field=el('requestKey'),out=el('requestStatus'),key=field.value.trim()
+ if(!/^[0-9a-f]{32}$/.test(key)){out.textContent='请输入完整的 32 位请求号。';return}
+ out.textContent='查询中…'
+ try{
+   const res=await fetch('/request/'+key,{headers:{'X-MVP':'1'},signal:AbortSignal.timeout(10000)})
+   if(!res.ok)throw Error()
+   const r=await res.json()
+   const msg={unknown:'未找到记录，无法确认是否送达。',pending:'处理中或曾中断，稍后再查。',failed:'刷新失败，未查到完整回执。',recorded:'已存历史核对回执，不代表当前可用。'}
+   if(r.request_id!==key||!Object.hasOwn(msg,r.state)||(r.task!==null&&!/^[0-9a-f]{64}$/.test(r.task)))throw Error()
+   const status={verified:'来源齐备',partial:'部分缺件',failed:'来源失败'}
+   out.textContent='请求 '+key+' · '+msg[r.state]+(r.task?' 任务 '+r.task:' 暂无任务号。')+(r.state==='recorded'?' · '+r.checked+' · '+(status[r.status]||'状态待核'):'')
+ }catch{out.textContent='请求 '+key+' 暂无法核实。请保留编号，待服务恢复后再查。'}
+}
+if(serviceNotes&&location.hash?.startsWith('#requests')){
+ el('requests').open=true
+ el('state').textContent='仅查历史请求，尚未刷新。'
+ const key=location.hash.slice(10)
+ if(/^[0-9a-f]{32}$/.test(key))el('requestKey').value=key
+ el('refresh').onclick=refresh
+}else{el('refresh').onclick=refresh;refresh()}
+if(serviceNotes){
+ window.addEventListener('focus',()=>redrawResearch?.())
+ window.addEventListener('pageshow',()=>redrawResearch?.())
+ window.addEventListener('pagehide',event=>{
+   clearResearch()
+   if(event.persisted)document.body.replaceChildren()
+ })
+ window.addEventListener('pageshow',event=>{
+   if(event.persisted)location.reload()
+ })
+ notes('read')
+ if(location.hash==='#history')el('history').parentElement.open=true
+}
+</script></html>

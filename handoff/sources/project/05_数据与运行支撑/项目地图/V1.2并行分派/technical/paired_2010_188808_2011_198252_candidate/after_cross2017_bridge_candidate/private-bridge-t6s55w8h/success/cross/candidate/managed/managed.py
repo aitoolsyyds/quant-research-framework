@@ -1,0 +1,3 @@
+import runpy, sys
+m = runpy.run_path('/Users/LOCAL_USER/Documents/项目/量化研究/05_数据与运行支撑/项目地图/V1.2并行分派/technical/paired_2010_188808_2011_198252_candidate/after_cross2017_bridge_candidate/verify_private.py')
+raise SystemExit(m['private_native_child'](m['Path']('/Users/LOCAL_USER/Documents/项目/量化研究/05_数据与运行支撑/项目地图/V1.2并行分派/technical/paired_2010_188808_2011_198252_candidate/after_cross2017_bridge_candidate/private-bridge-t6s55w8h/success'), sys.argv[2]))

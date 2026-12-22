@@ -1,0 +1,11 @@
+from pathlib import Path
+import json,hashlib,ast,importlib.util,sys
+HERE=Path(__file__).resolve().parent;PREP=HERE.parent/'other6_full_history_preparation_v1';task=sys.argv[1];b,y=map(int,task.split('.')[-2:]);assert b in {27,30} and y in {2024,2025};own=PREP/task/'execution_v1'
+def pin(p):
+ raw=p.read_bytes();return dict(path=str(p),bytes=len(raw),sha256=hashlib.sha256(raw).hexdigest())
+def save(p,x):
+ with p.open('x') as f:json.dump(x,f,ensure_ascii=False,indent=2);f.write('\n')
+source=HERE.parent/'fiscal_partial_recovery/supervise.py';spec=importlib.util.spec_from_file_location('_bounded_original_phase',source);s=importlib.util.module_from_spec(spec);spec.loader.exec_module(s);s.HERE=HERE;raw=source.read_text();node=next(n for n in ast.parse(raw).body if isinstance(n,ast.FunctionDef) and n.name=='phase');code=ast.get_source_segment(raw,node);old="cap=(3 if kind=='compute' else 2)*(1<<30)";assert code.count(old)==1;exec(compile(code.replace(old,'cap=1<<30'),str(source)+':oneGiB_special_independent','exec'),vars(s))
+ready=json.loads((own/'READY.json').read_bytes());samples=json.loads(Path(ready['sample_plan']['path']).read_bytes());assert len(samples['samples'])==samples['sample_count']==84
+release=json.loads((own/'PROJECTION_SCOPE.json').read_bytes());release['status']='RELEASED_OTHER6_84_SAMPLE_PROJECTION';release['code']={name:pin(HERE/name) for name in ['materialize_samples.py','oracle_adapter.py']};save(own/'PROJECTION_SCOPE_special_v1.json',release)
+s.phase(task,'projection');save(own/'EXPECTED_SCOPE_special_v1.json',dict(status='RELEASED_OTHER6_84_INDEPENDENT_EXPECTATION',stage='calculation_correctness_only',efficacy_authorized=False,projection=pin(own/'PROJECTION.json'),samples=ready['sample_plan'],code={name:pin(HERE/name) for name in ['calculate_expected.py','oracle_adapter.py','materialize_samples.py']}));s.phase(task,'expected');candidate=json.loads((own/'EXPECTED_CANDIDATE.json').read_bytes());assert candidate['sample_count']==84 and len(candidate['values'])==84 and {tuple(x['key']) for x in candidate['values']}=={tuple(x['key']) for x in samples['samples']};save(own/'SPECIAL_ORACLE_TERMINAL.json',dict(status='SPECIAL84_INDEPENDENT_EXPECTED_NATIVE_PHASES_PASSED_NOT_PRODUCTION',task=task,candidate=pin(own/'EXPECTED_CANDIDATE.json'),samples=84,finite=candidate['finite_count'],effects=False))

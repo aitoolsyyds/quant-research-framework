@@ -1,0 +1,62 @@
+"""Serially invoke the existing native supervisor for the prepared fifteen annual jobs."""
+import fcntl
+import importlib.util
+import json
+import os
+from pathlib import Path
+import signal
+import sys
+import time
+
+HOME = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("_month61_remaining_supervisor",
+    Path('/Users/LOCAL_USER/Documents/项目/量化研究/因子研究与量化选股/本地自动流水线_2026-12-03/tech265_capacity_native_run_v1/run_once.py'))
+supervisor = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(supervisor)
+for signum in (signal.SIGINT, signal.SIGHUP, signal.SIGTERM):
+    signal.signal(signum, supervisor.stop)
+supervisor.ATTEMPT = 1
+root = HOME / "native_state"
+from hashlib import sha256
+from processes import process_identity
+waits=json.loads((HOME/'WAIT_FOR.json').read_bytes())
+pins=json.loads((HOME/'PLAN_PINS.json').read_bytes())
+for wait in waits:
+    while True:
+        actual=process_identity(wait['pid'])
+        if actual is None:break
+        supervisor.require(actual==tuple(wait['identity']), 'WAIT_OWNER_PID_REUSED')
+        time.sleep(10)
+    supervisor.require(Path(wait['terminal']).is_file(),'PREDECESSOR_TERMINAL_REQUIRED')
+for name,digest in pins.items():
+    supervisor.require(sha256(Path(name).read_bytes()).hexdigest()==digest,'NATIVE_PLAN_DRIFT')
+results = []
+for year in range(2010, 2026):
+    scope = f"month61.15.{year}"
+    node = json.loads((HOME / (scope + ".native_plan.json")).read_bytes())
+    supervisor.HERE = HOME / (scope + ".native_run")
+    supervisor.HERE.mkdir()
+    supervisor.ID = scope
+    start = time.monotonic()
+    record = dict(scope=scope, runner_pid=os.getpid(), sqlite_written=False, effects=False)
+    try:
+        for phase in ("compute", "check"):
+            for reference in node["task"]["inputs"] + node["code_pins"]:
+                supervisor.pinned(reference)
+            with (supervisor.HERE / (phase + ".lock")).open("xb") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                receipt = supervisor.phase(root, node, phase, lock.fileno())
+            if phase == "check":
+                identity = supervisor.checked_receipt(receipt, node)
+        record.update(status="NATIVE_COMPUTE_AND_CHECK_PASSED", receipt=str(receipt), output_identity=identity)
+    except Exception as error:
+        record.update(status="NOT_PASSED_ISOLATED", error=repr(error))
+    record["wall_seconds"] = time.monotonic() - start
+    supervisor.write_marker(supervisor.HERE / "TERMINAL.json", record)
+    results.append(record)
+    if record["status"] != "NATIVE_COMPUTE_AND_CHECK_PASSED":
+        break
+    print(json.dumps(record, ensure_ascii=False), flush=True)
+supervisor.write_marker(HOME / "REMAINING_TERMINAL.json", dict(
+    results=results, passed=sum(r["status"] == "NATIVE_COMPUTE_AND_CHECK_PASSED" for r in results),
+    sqlite_written=False, effects=False))

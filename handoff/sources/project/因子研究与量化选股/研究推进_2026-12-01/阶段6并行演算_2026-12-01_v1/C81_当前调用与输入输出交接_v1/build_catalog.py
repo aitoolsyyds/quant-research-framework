@@ -1,0 +1,46 @@
+from pathlib import Path
+from collections import Counter
+import json,hashlib,ast
+H=Path(__file__).resolve().parent;PAR=H.parent;CTL=H.parents[2]/'中控/新中控接手_2026-12-01'
+def ref(p):p=Path(p);return{'path':str(p),'bytes':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()}
+inv=json.loads((PAR/'C_Qlib_Formulaic接入设计_v1/scope_inventory_81.json').read_text());lineage=json.loads((PAR/'C_Qlib剩余字段族计算_v4/qlib450_case_lineage.json').read_text());entries=[]
+def call(folder,file,function,signature):return{'module':ref(PAR/folder/file),'callable':function,'signature':signature}
+old_close=set(json.loads((PAR/'C_共享时序算子扩展_v3/contract.json').read_text()).get('source_ids',[]))
+close_actual=PAR/'C_close入口顺序修复_v3_1/runs/close_fixed3_202012_v3_1/result.json'
+new26=set(json.loads((PAR/'C_Qlib剩余字段族计算_v4/contract.json').read_text())['source_ids'])
+cs7={'003','010','013','020','038','040','044'};five={'006','023','026','053','054'};nine={'002','004','015','016','022','030','045','055','060'};eight={'001','008','014','019','029','034','035','052'}
+for s in inv:
+ sid=s['source_id'];n=sid.split(':')[-1];r={'source_id':sid,'source_version':s['source_version'],'source_formula':s['exact_formula'],'parameters':s['parameters'],'source_fields_candidates':s['required_fields'],'input_frequency':'daily','score_frequency':'explicit scoped case/caller contract; not inferred from daily input or period key','window_unit':'fixed actual input-session slots; no calendar compression','source_window_notes':s['calendar_window'],'cross_section_scope':s['cross_section_dependency'],'source_local_gates_preserved':s['local_gates'],'status':'CONTROLLER_ACCEPTED_SCOPED_CASE','supports_labels_IC_weights_orders':False,'metadata_record_only_not_new_generic_executor':True}
+ if sid.startswith('QLIB'):
+  v=[x for x in lineage['entries']if x['source_id']==sid];assert len(v)==s['expanded_variant_count'];r['variants']=[{'variant_key':x['variant_key'],'parameters':x['source_variant'],'input_prefix':x['input_prefix'],'case_evidence':x['case_evidence'],'historical_lineage_case_status':x['case_status'],'current_case_status':'CONTROLLER_ACCEPTED_VARIANT_SCOPED_CASE_LINEAGE_ONLY'}for x in v]
+  if sid=='QLIB::RSQR':r['current_call']=call('C_稳定RSQR项目实现_v4','stable_ols.py','point','point(values,window,index=None) -> raw/status dict');r['project_lane']='PROJECT_QLIB_RSQR_CENTERED_SCALED_OLS_v1';r['diagnostic_source_lane']='original source Rsquare cancellation issue retained; not preferred';r['contract']=ref(PAR/'C_稳定RSQR项目实现_v4/contract.json')
+  elif sid=='QLIB::WVMA':r['current_call']=call('C_Qlib剩余字段族计算_v4','stable_wvma.py','evaluate','evaluate(inputs,window) -> full ordered scalar/NULL list');r['project_lane']='PROJECT_QLIB_WVMA_EXACT_RETURN_PARTIAL_SAMPLE_STD_v1';r['diagnostic_source_lane']='original float-change cancellation retained, not preferred';r['contract']=ref(PAR/'C_Qlib剩余字段族计算_v4/contract.json')
+  elif sid=='QLIB::KMID':r['current_call']=call('C_Qlib_Formulaic计算实现_v2','dispatcher.py','Calculator._calculate_bound','after request+realStage5guard and validated RealRankWindow: (request,REAL_packet,chunk_rows)');r['trusted_real_driver']=ref(PAR/'C_共享时序算子扩展_v3/OHLCV_actual_v1/run.py');r['contract']=ref(PAR/'C_共享时序算子扩展_v3/OHLCV_actual_v1/contract.json')
+  elif sid in new26:r['current_call']=call('C_Qlib剩余字段族计算_v4','native_adapter.py','evaluate','evaluate(exact_registered_formula,inputs,stable_corr=False) -> ordered values,leftlookback');r['contract']=ref(PAR/'C_Qlib剩余字段族计算_v4/contract.json')
+  else:r['current_call']=call('C_共享时序算子扩展_v3','kernels.py','qlib_series','qlib_series(exact_variant,ordered_close_values) -> ordered scalar/NULL list');r['trusted_real_driver']=ref(PAR/'C_close入口顺序修复_v3_1/run_real.py');r['contract']=ref(PAR/'C_共享时序算子扩展_v3/run_contract.json')
+  r['variant_lineage_acceptance']=ref(CTL/'Qlib450注册变体案例覆盖中控核验_v1.json')
+  r['runtime_constraints']='native Qlib needs isolated empty expression cache; explicit native/project version; std ddof/min1/nearzero masks from bound contract, not Formulaic fullN'
+  if sid in ['QLIB::IMAX','QLIB::IMIN','QLIB::IMXD']:r['remaining_use_hold']='finite native argextrema with missing-window interpretation remains held for research meaning'
+ elif n in ['012','101']:
+  r['current_call']=call('C_Qlib_Formulaic计算实现_v2','dispatcher.py','Calculator._calculate_bound','after source request/guard + validated RealRankWindow: (request,REAL_packet,chunk_rows)');r['trusted_real_driver']=ref(PAR/'C_共享时序算子扩展_v3/OHLCV_actual_v1/run.py');r['contract']=ref(PAR/'C_共享时序算子扩展_v3/OHLCV_actual_v1/contract.json')
+ elif n in ['009','024','046','049','051']:
+  r['current_call']=call('C_共享时序算子扩展_v3','kernels.py','formulaic_series','formulaic_series(exact_source_id,ordered_close_values) -> ordered scalar/NULL list');r['trusted_real_driver']=ref(PAR/'C_close入口顺序修复_v3_1/run_real.py');r['contract']=ref(PAR/'C_共享时序算子扩展_v3/run_contract.json')
+ elif n=='033':r['current_call']=call('C_033完整横截面真实计算_v1','rank_core.py','calculate','calculate(full_expected_pool_rows,expected_stable_IDs) -> all rows with component/rank fractions and bothdenominators');r['contract']=ref(PAR/'C_033完整横截面真实计算_v1/contract.json')
+ elif n=='037':
+  r['current_call']=call('C_037独立分量修订_v6','components.py','calculate','calculate(masked_O_matrix,masked_C_matrix,ordered_native_IDs) -> independent component keys/ranks/raw and denominators');r['component_calls']=['history_component(O_past200,C_all201)','current_component(O_current,C_current)'];r['contract']=ref(PAR/'C_037独立分量修订_v6/contract.json');r['acceptance']=ref(CTL/'Formulaic037分量修复2590端点中控验收_v1.json');r['project_lane']='PROJECT_FORMULAIC037_SEPARATE_COMPONENT_DEPENDENCIES_V2';r['superseded_entry']='C_Formulaic018_037计算_v5: component037 / joint good037 mask; do not call';r['pure_math_reuse_limit']='new components reuse old frozen moments/rank utilities only; no call to old coupled component037 or runner'
+ elif n=='018':r['current_call']=call('C_Formulaic018_037计算_v5','kernels.py','component018 + rank018','component018(O_last10,C_last10) -> exact expression; rank018(fullpool expressions) -> negative exactranks+bounds');r['contract']=ref(PAR/'C_Formulaic018_037计算_v5/contract.json');r['acceptance']=ref(CTL/'Formulaic018单项2590端点中控验收_v1.json')
+ else:
+  folder='C_横截面时序组合计算_v2'if n in cs7 else'C_Formulaic五项时序计算_v3'if n in five else'C_Formulaic九项横截面组合_v4'if n in nine else'C_Formulaic历史价格变化率八项_v6'if n in eight else None;assert folder,sid
+  fn='kernels.py'if n in eight else'operators.py';sig='Production(matrices,pids,pools).value(shortID,native,endpoint_slot)'if n in eight else'Production(data,pools,units).value(shortID,native,endpoint_slot); allpool complete compute(endpoint) preferred'
+  r['current_call']=call(folder,fn,'Production.value / Production.compute',sig);r['contract']=ref(PAR/folder/'contract.json')
+  if n in eight:r['status']='ACTUAL_CASE_COMPLETE_INDEPENDENT_CONTROLLER_REVIEW_PENDING';r['return_version']='PROJECT_SPLIT_ADJUSTED_CLOSE_TO_CLOSE_RETURN_V1';r['selected_r_binding']=['stocks.close'];r['not_selected_alternative']=['stocks.closeadj'];r['pending_evidence']=ref(PAR/folder/'delivery_manifest.json')
+ if not sid.startswith('QLIB'):r['variants']=[{'variant_key':'exact_AST','parameters':s['parameters']}]
+ r['input_obligations']=['REAL stays REAL; role/field/version Stage5guard before body','nativeclass ID distinct from issuer; fixed snapshot/unit/source provenance','calendar slots and assumed availability <= signal; actual published/available NULL kept asNULL','full expected pools inclinvalid; historical intermediate ranks use eachdatepool','source fieldpurpose/domain/unit/precommon masks; no source labels/effects','input frequency and score frequency distinct; this delivery daily only']
+ r['period_key_policy']='accepted case may use YYYYMM or YYYY-MM-DD; preserve actual bound case key andexplicit scoring schedule; no implicit coercion or weekly/monthly inputrecalculation'
+ r['output_obligations']=['source_id+source_version+project_version+variant_key+native+period+signal','raw value/NULL + actual validity reason; source intrinsic rank is rawfeature not orders/weights','CS both full and valid denominator; no filtering by labels','existing source outputs differ: lists/dicts/records, normalized export adapter not implemented for all81; do not imply universal calculate entry']
+ entries.append(r)
+assert len(entries)==81 and len({x['source_id']for x in entries})==81
+assert sum(len(x['variants'])for x in entries)==489
+(H/'current_call_contracts81.json').write_text(json.dumps({'status':'SCOPED_CALL_CONTRACT_COLLECTION_NOT_NEW_EXECUTION_AUTHORITY','exact81':entries,'source_ids':81,'execution_variants':489,'counts':dict(Counter(x['status']for x in entries)),'stage7_8_locked':True},ensure_ascii=False,indent=2)+'\n')
+(H/'current_C81_status.json').write_text(json.dumps({'current_accepted_scoped_case_count':73,'controller_review_pending8':['FORMULAIC101:'+x for x in sorted(eight)],'not_whole_source_or_history_pass':True,'037_current_entry':next(x for x in entries if x['source_id']=='FORMULAIC101:037'),'old_scope_status_files':'historical frozen snapshots; not current officialstate','formal_state_owner':'controller only'},ensure_ascii=False,indent=2)+'\n')
+print('81 definitions /489 explicit variants;',dict(Counter(x['status']for x in entries)))

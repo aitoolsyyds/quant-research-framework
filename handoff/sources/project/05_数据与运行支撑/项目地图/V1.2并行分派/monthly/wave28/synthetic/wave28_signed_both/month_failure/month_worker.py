@@ -1,0 +1,7 @@
+import runpy
+m=runpy.run_path('/Users/LOCAL_USER/Documents/项目/量化研究/05_数据与运行支撑/项目地图/V1.2并行分派/monthly/wave28/test_signed_pair.py')
+from pathlib import Path
+import sys
+p=Path(sys.argv[1])/'MONTH_DISPATCH.json'
+assert m['pin'](p)['sha256']==sys.argv[2]
+sys.exit(m['branch'](Path('/Users/LOCAL_USER/Documents/项目/量化研究/05_数据与运行支撑/项目地图/V1.2并行分派/monthly/wave28/synthetic/wave28_signed_both/month_failure'),'month',p))

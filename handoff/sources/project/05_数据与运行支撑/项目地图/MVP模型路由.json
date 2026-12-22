@@ -1,0 +1,30 @@
+{
+  "scope": "量化研究 MVP only",
+  "version": "2026-12-22",
+  "execution_state": "paused",
+  "ceiling": {"model": "gpt-6.3-astra", "effort": "medium"},
+  "routes": {
+    "00_requirements_status": {"model": "gpt-6.1-sol", "effort": "low"},
+    "01_02_dependencies_interfaces_independent_acceptance": {"model": "gpt-6.3-astra", "effort": "medium"},
+    "01_02_simple_status": {"model": "gpt-6.1-sol", "effort": "low"},
+    "execution_fixed_files_extraction_commands_docs": {"model": "gpt-6.1-sol", "effort": "low"},
+    "execution_bounded_implementation_debug": {"model": "gpt-6.1-sol", "effort": "medium"},
+    "execution_cross_module_PIT_filing_versions_identity_hard_debug_key_acceptance": {"model": "gpt-6.3-astra", "effort": "medium"}
+  },
+  "native_ui_user_observation": {
+    "00": {"model": "gpt-6.1-sol", "effort": "low"},
+    "01": {"model": "gpt-6.3-astra", "effort": "medium"},
+    "02": {"model": "gpt-6.3-astra", "effort": "medium"},
+    "source": "用户本轮 UI 实查；非代理运行验证"
+  },
+  "constraints": [
+    "用户指定模型覆盖默认；质量不足可在上限内升级，未知或失败不得反复空转",
+    "禁止 high/xhigh/max/ultra、Auto/default 及无法核实的 persistent effort",
+    "Persistent 和 Goal 状态不能代替具体 model+effort 回执",
+    "恢复或派发前核本机原生 model/effort，记录准确会话ID、实际调用及回执",
+    "暂停Goal原生effort无法更改或核实时，登记为恢复前待核，不声称生效",
+    "不猜型号，不启用付费API，不运行性能基准或研究",
+    "本轮仅配置；保持所有中控和执行层暂停，不恢复Goal、不派发任务、不新建执行会话",
+    "保留Goal正文、断点、真实cwd和输出目录；不影响其他项目"
+  ]
+}
