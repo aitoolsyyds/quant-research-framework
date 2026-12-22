@@ -41,7 +41,62 @@ def materialize(f,src,h):
   os.link(tmp,f)
  finally:tmp.unlink()
 
+def historical(plan,one=None):
+ table={x["original_path"]:x["path"] for x in files.values() if "original_path" in x}
+ checked={}
+ def source(name):
+  if name not in checked:checked[name]=verify(table[name])
+  return checked[name]
+ used=set();parents=set()
+ for r,v in plan:
+  if v[0]=="join":used.update(v[1])
+  elif v[0]=="zip":used.add(v[1])
+  elif v[0]=="tar":parents.add(v[1])
+  else:raise ValueError("unknown recipe")
+ if used!=set(table) or len(plan)!=1599:raise ValueError("historical catalog mismatch")
+ with tempfile.TemporaryDirectory(dir=dest) as td:
+  from contextlib import ExitStack
+  with ExitStack() as stack:
+   archives={};done=set()
+   for r,v in sorted(plan,key=lambda row:row[1][0]=="tar"):
+    _,kind,size,h,*_=r
+    if one and one!=h:continue
+    if kind!="file" or h in done or len(h)!=64 or any(c not in "abcdef0123456789" for c in h):raise ValueError("bad recipe")
+    path=Path(td)/h
+    with path.open("xb") as out:
+     if v[0]=="join":
+      for name in v[1]:
+       with source(name).open("rb") as src:shutil.copyfileobj(src,out,4194304)
+     elif v[0]=="zip":
+      with zipfile.ZipFile(source(v[1])) as z,z.open(v[2]) as src:
+       if src.seek(v[3])!=v[3]:raise ValueError("offset")
+       remain=size
+       while remain:
+        block=src.read(min(4194304,remain))
+        if not block:raise ValueError("short member")
+        out.write(block);remain-=len(block)
+     else:
+      if v[1] not in done:raise ValueError("tar dependency")
+      if v[1] not in archives:archives[v[1]]=stack.enter_context(tarfile.open(Path(td)/v[1],"r:"))
+      arc=archives[v[1]];member=arc.getmember(v[2])
+      if not member.isfile() or member.size!=size:raise ValueError("invalid member")
+      with arc.extractfile(member) as src:shutil.copyfileobj(src,out,4194304)
+    if path.stat().st_size!=size or sha(path)!=h:raise ValueError("historic digest "+h)
+    done.add(h)
+    if one:
+     with path.open("rb") as src:materialize(safe(dest,"historic-sample"),src,h)
+    else:
+     with path.open("rb") as src:apply(h,src)
+    if h not in parents:path.unlink()
+   if len(done)!=(1 if one else 1599):raise ValueError("recipe count")
+   print("Historical recipes verified",len(done),"source objects",len(checked),flush=True)
+def decrypt(p):
+ return subprocess.check_output(["age","-d","-i",a.key,p])
 if a.sample:
+ historical(json.loads(decrypt(verify('base/historic18.age'))),meta["sample"])
+ for name,rel in [('project/tools/quant_results_volume.py','project/tools/quant_results_volume.py')]:
+  f=safe(dest,name);f.parent.mkdir(parents=True,exist_ok=True)
+  with safe(a.git/'handoff/sources',rel).open('rb') as src:materialize(f,src,'6935e8a0388426832f95a46c1cd5f0cb1def8eab706508ea55a845cd45d9e1aa')
  with zipfile.ZipFile(verify('win001.zip')) as z:
   rows=[l.rstrip('\n').split('\t',3) for l in verify('windows.tsv').read_text().splitlines() if l.startswith('win001.zip\t')]
   assert len(rows)==len(z.infolist())
@@ -61,7 +116,14 @@ with gzip.open(verify('paths.jsonl.gz'),'rt') as fp:
  for line in fp:
   k,p,n,h,mode,t,src=json.loads(line)
   if k=='d' and p:safe(dest,p).mkdir(parents=True,exist_ok=True)
-  if k=='l' and src=='relative-link':links.append((p,h))
+  if k=='l':
+   if not h:raise ValueError("missing link target "+p)
+   if os.path.isabs(h):
+    for prefix,local in [('/home/globenic/quant-migration/restore',dest),('/Volumes/量化研究数据',dest/'t7')]:
+     if Path(h).is_relative_to(prefix):
+      h=os.path.relpath(local/Path(h).relative_to(prefix),(dest/p).parent);break
+    if os.path.isabs(h):raise ValueError("unbound absolute link "+p)
+   links.append((p,h))
   if p in recheck:
    x=recheck[p];h=x['stored'];k='f'
    if x['kind']=='filtered-vcs':p=x['evidence_path']
@@ -80,7 +142,12 @@ def apply(h,fp):
    with first.open('rb') as inp:materialize(f,inp,h)
   f.chmod(0o600|(m&0o100));os.utime(f,ns=(t,t))
  db.execute('delete from wanted where h=?',(h,))
+if len(links)!=190400 or db.execute("select count(*) from wanted").fetchone()[0]!=1121954:raise ValueError('incomplete path catalog')
+historical(json.loads(decrypt(verify('base/historic18.age'))))
+db.commit()
+evidence=safe(dest,'migration-evidence');evidence.mkdir(exist_ok=True)
 for n in files:
+ if n=='base/historic18.age':continue
  if not (n.startswith(('base/','extra/','win')) and n.endswith(('.zip','.age'))):continue
  print('Restoring',n,flush=True);p=verify(n)
  if n.endswith('.tar.zst.age'):
@@ -92,14 +159,23 @@ for n in files:
      if len(m.name)==64:apply(m.name,archive.extractfile(m))
    while z.stdout.read(1048576):pass
    if z.wait() or dec.wait():raise ValueError(n)
- elif n.endswith('.age') and not n.startswith('base/project'):
-  subprocess.run(['age','-d','-i',a.key,p],stdout=subprocess.DEVNULL,check=True)
- elif n.endswith('.zip') or n.startswith('base/project') and n.endswith('.zip.age'):
-  obj=io.BytesIO(subprocess.check_output(['age','-d','-i',a.key,p])) if n.endswith('.age') else p
+ elif n.endswith('.zip') or n.endswith('.age'):
+  obj=p
+  if n.endswith('.age'):
+   raw=decrypt(p)
+   if n.endswith('.zst.age'):
+    raw=subprocess.check_output(['zstd','-dcq'],input=raw)
+    if hashlib.sha256(raw).hexdigest()!='cb4dd4835b0b79dd704e556600f1846480baf2270952a09df5d4a1bfdc45ee0f':raise ValueError('inventory digest')
+   obj=io.BytesIO(raw)
+   if not zipfile.is_zipfile(obj):
+    if not n.endswith('.zst.age'):json.loads(raw)
+    materialize(safe(evidence,p.name+'.jsonl' if n.endswith('.zst.age') else p.name+'.json'),io.BytesIO(raw),hashlib.sha256(raw).hexdigest())
+    continue
+   obj.seek(0)
   with zipfile.ZipFile(obj) as z:
    for i in z.infolist():
     if i.is_dir():continue
-    if len(i.filename)==64 and '/' not in i.filename:h=i.filename
+    if len(i.filename)==64 and all(c in 'abcdef0123456789' for c in i.filename):h=i.filename
     else:
      with z.open(i) as f:h=hashlib.file_digest(f,'sha256').hexdigest()
     with z.open(i) as f:apply(h,f)
@@ -114,11 +190,21 @@ print('unrecovered indexed paths',left)
 if left:
  with (dest/'unresolved.jsonl').open('w') as log:
   for row in db.execute('select p,h from wanted'):print(json.dumps(row,ensure_ascii=False),file=log)
+if left:raise SystemExit(2)
 for n,v in links:
  f=safe(dest,str(Path(n).parent))/Path(n).name
  if os.path.isabs(v) or not Path(os.path.normpath(f.parent/v)).is_relative_to(dest):raise ValueError(n)
  if f.is_symlink():
   if os.readlink(f)!=v:raise ValueError(n)
  else:f.symlink_to(v)
-print('Relative links',len(links),'declared exceptions',meta['omitted'])
-if left:raise SystemExit(2)
+gaps={p:q for p,q,_ in json.loads(verify('evidence/linkcheck.json').read_text())['gaps']}
+observed={}
+for n,v in links:
+ f=dest/n
+ if not f.is_symlink() or os.readlink(f)!=v:raise ValueError(n)
+ target=f.resolve()
+ if not target.is_relative_to(dest):raise ValueError(n)
+ if not target.exists():observed[n]=str(target.relative_to(dest))
+if observed!=gaps:raise ValueError("unresolved aliases "+str(len(observed)))
+print("Relative links",len(links),"negative fixtures",len(gaps),"declared exceptions",meta["omitted"])
+safe(dest,'unresolved.jsonl').unlink(missing_ok=True)
