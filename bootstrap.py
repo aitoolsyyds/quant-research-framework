@@ -112,29 +112,44 @@ if a.sample:
 else:
  used=sum(x['bytes'] for x in items if (s/x['path']).is_file())
  if not (root/'restored').exists():need(shutil.disk_usage(root).free+used>800000000000,'full recovery needs ~800 GB free including download cache')
+if not a.sample:
+ with tempfile.TemporaryDirectory(dir='/dev/shm') as pre:
+  probe=Path(pre)/'identity'
+  download(meta['identity']['id'],probe)
+  need(hashlib.sha256(get('age-keygen','-y',probe)).hexdigest()==meta['identity']['public_sha256'],'wrong recovery identity')
+selected=runpy.run_path(str(repo/'selected.py'))
+targets={} if a.sample else selected['plan'](s)
+log('3/5 Downloading',len(items),'objects. Existing matching hashes are reused.')
+progress=threading.Lock()
+finished=0
+def fetch(x):
+ global finished
+ n=x['path']
+ if n in targets and not (s/n).exists():
+  selected['prepare'](s,x,meta['folder'],rc,remote,targets[n])
+ else:download(x['id'],s/n,x['sha256'])
+ with progress:
+  finished+=1
+  log('SHA256 members OK' if n in targets else 'SHA256 OK',n,str(finished)+'/'+str(len(unique)),x['id'])
+unique={};aliases=[]
+for x in items:
+ other=unique.setdefault(x['sha256'],x)
+ if x is not other:aliases.append((other,x))
+with ThreadPoolExecutor(4) as pool:
+ for start in range(0,len(unique),16):
+  block=list(unique.values())[start:start+16]
+  for x in block:
+   if x['path'] in targets:fetch(x)
+  list(pool.map(fetch,[x for x in block if x['path'] not in targets]))
+for src,dst in aliases:
+ q=s/dst['path'];need(q.resolve()==q,'unsafe alias');q.parent.mkdir(exist_ok=True,parents=True)
+ if not q.exists():os.link(s/src['path'],q)
+ need(digest(q)==dst['sha256'],'alias mismatch')
 with tempfile.TemporaryDirectory(dir='/dev/shm') as directory:
  key=Path(directory)/'identity'
  download(meta['identity']['id'],key)
  key.chmod(0o600)
  need(hashlib.sha256(get('age-keygen','-y',key)).hexdigest()==meta['identity']['public_sha256'],'wrong recovery identity')
- log('3/5 Downloading',len(items),'objects. Existing matching hashes are reused.')
- progress=threading.Lock()
- finished=0
- def fetch(x):
-  global finished
-  download(x['id'],s/x['path'],x['sha256'])
-  with progress:
-   finished+=1
-   log('SHA256 OK',x['path'],str(finished)+'/'+str(len(unique)),x['id'])
- unique={};aliases=[]
- for x in items:
-  other=unique.setdefault(x['sha256'],x)
-  if x is not other:aliases.append((other,x))
- with ThreadPoolExecutor(4) as pool:list(pool.map(fetch,unique.values()))
- for src,dst in aliases:
-  q=s/dst['path'];need(q.resolve()==q,'unsafe alias');q.parent.mkdir(exist_ok=True,parents=True)
-  if not q.exists():os.link(s/src['path'],q)
-  need(digest(q)==dst['sha256'],'alias mismatch')
  log('4/5 Independent recovery identity and encrypted archive')
  buf=get('age','-d','-i',key,s/'base/delta68.tar.zst.age')
  data=run('zstd','-dcq',input=buf,stdout=subprocess.PIPE).stdout

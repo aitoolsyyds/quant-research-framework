@@ -33,3 +33,7 @@ Git main 最新提交中的 bootstrap.py 固定 Globenic-r5-release.zip 的 ID �
 首次运行请本人在目标机登录获邀 GitHub 账号及 Link123260@gmail.com。按 rclone 提示打开本机授权页。默认使用 rclone 内置公共客户端和独立只读配置。若 Google 返回 403 rate_limit_exceeded，保留目录，等待配额恢复再由 AI 重试。不得换账号、复制会话或索要登录秘密。专用 Globenic Quant Migration 应用未随仓库分发。仅原机所有者核验可显式传 --existing-owner-login。此模式不构成新机或获邀身份登录验证。
 
 入口末尾运行 resolve_paused.py，读取 local-paths.json，核对在新目录恢复的 Portal 源码摘要，解析其路径配置并执行外盘保护工具 --help。复查时由 AI 用 python3.12 -I -B resolve_paused.py 加恢复目标绝对路径。不会启动 Portal 或调度业务。保留 Mac 外盘 UUID 保护，不承诺迁移后的正式业务可启动。断点在 checkpoint，恢复业务需用户另行授权。仅以完整验收回执判断已验证范围。
+
+## 混合包读取
+
+5 个含缓存的 ZIP 优先复用本地已核对的完整包。没有完整包时，selected.py 在绑定目录比对 Drive ID、长度与云端 SHA-256，仅按范围读取中央目录和必要成员。逐个解压核对成员 SHA-256，稀疏文件以 .selected 结尾，不能当作原包。不会为清缓存而改写云端历史备份。分段请求较多，遇限额或断网保留目标，重跑会先核对已下载分段。清单级与成员级校验不等于已下载并独立计算整个混合包的 SHA-256。

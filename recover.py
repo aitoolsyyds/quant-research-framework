@@ -109,6 +109,8 @@ if not a.key or not a.git:raise SystemExit('full restore requires existing age i
 if subprocess.check_output(['git','-C',a.git,'rev-parse','HEAD:handoff'],text=True).strip()!='a4bd7fa313c4eb135270b666647731f98cf7e031':raise ValueError('checkout mismatch')
 import runpy
 skip=runpy.run_path(str(Path(__file__).with_name('workset.py')))['validate'](s)
+selected=runpy.run_path(str(Path(__file__).with_name('selected.py')))
+targets=selected['plan'](s)
 db=sqlite3.connect(safe(dest,'recovery.sqlite'))
 db.execute('drop table if exists wanted')
 db.execute('create table wanted(h text,p text unique,mode int,ts int)')
@@ -152,7 +154,15 @@ evidence=safe(dest,'migration-evidence');evidence.mkdir(exist_ok=True)
 for number,n in enumerate(files,1):
  if n=='base/historic18.age':continue
  if not (n.startswith(('base/','extra/','win')) and n.endswith(('.zip','.age'))):continue
- print('Restoring',number,'/',len(files),n,flush=True);p=verify(n)
+ print('Restoring',number,'/',len(files),n,flush=True)
+ if n in targets:
+  p=verify(n) if (s/n).is_file() else selected['partial'](s,n)
+  with zipfile.ZipFile(p) as z:
+   for h in sorted(targets[n]):
+    with z.open(h) as inp:apply(h,inp)
+  db.commit()
+  continue
+ p=verify(n)
  if n.endswith('.tar.zst.age'):
   with subprocess.Popen(['age','-d','-i',a.key,p],stdout=subprocess.PIPE) as dec,subprocess.Popen(['zstd','-dcq'],stdin=dec.stdout,stdout=subprocess.PIPE) as z:
    dec.stdout.close()
