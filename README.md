@@ -1,6 +1,6 @@
 # Globenic 个人备份 · 业务暂停
 
-请 AI 从 [START_HERE.md](START_HERE.md) 开始恢复 20261222 r2。以下为继承的主分支历史说明。
+请 AI 从 [START_HERE.md](START_HERE.md) 开始恢复 20261222 r3。以下为继承的主分支历史说明。
 
 # 量化研究框架
 
