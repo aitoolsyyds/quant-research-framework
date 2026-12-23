@@ -1,5 +1,5 @@
 {
-  "status": "Cloud consolidation verified; remote WSL distro and both QuantMigration roots removed; old GitHub repository awaits QIANYUNCAPITAL official login.",
+  "status": "Canonical cloud ownership verified; source129 permanently removed; old GitHub repository deleted with all six legacy refs preserved; remote QuantMigration and WSL removed. Intentional bound duplicate remains documented.",
   "canonicalAccount": "aitoolsyyds@gmail.com",
   "driveRoot": "1OfJ_vlW6GEoK9j30blXNVVksRUf9JR0q",
   "files": [
@@ -1639,7 +1639,7 @@
   },
   "githubOldRepository": {
     "name": "QIANYUNCAPITAL/quant-research-framework",
-    "status": "All six branch tips independently preserved under legacy/QIANYUNCAPITAL/; native delete rejected 403 missing delete_repo; official old-account authentication pending",
+    "status": "deleted; native postcheck404; temporary delete_repo removed",
     "legacyRefs": {
       "source_repository": "QIANYUNCAPITAL/quant-research-framework",
       "source_repository_id": 1498654865,
@@ -1681,7 +1681,15 @@
       "wiki_enabled": false,
       "tags": 0,
       "status": "6/6 canonical legacy branch refs independently read back with exact original SHA; old repository deletion in progress"
-    }
+    },
+    "repository": "QIANYUNCAPITAL/quant-research-framework",
+    "id": 1498654865,
+    "deleted": true,
+    "postcheck": "404",
+    "legacy_refs": 6,
+    "utc": "2026-12-23T08:27:07.793072+00:00",
+    "temporary_scope_removed": true,
+    "scopes_after": "gist, read:org, repo, user:email, workflow"
   },
   "finalControlsBackup": {
     "id": "13eXXt3SwsSiy3iC179zqjxUHzx47CGYR",
@@ -1689,5 +1697,5 @@
     "sha256": "15b42433aa6c2a9ecdf0b64bc202c2825d1dc26255bde06dbb5e8fdfa9ecb24a",
     "owner": "aitoolsyyds@gmail.com"
   },
-  "updatedUtc": "2026-12-23T07:46:32.922914+00:00"
+  "updatedUtc": "2026-12-23T08:31:21.313597+00:00"
 }
