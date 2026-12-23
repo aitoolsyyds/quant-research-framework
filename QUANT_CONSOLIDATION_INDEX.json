@@ -1,5 +1,5 @@
 {
-  "status": "129 target files verified; 129 Qianyun source files permanently deleted; post-delete owner reads NOT_FOUND. Remote-local consolidation and旧GitHubcleanup pending.",
+  "status": "Cloud consolidation verified; remote WSL distro and both QuantMigration roots removed; old GitHub repository awaits QIANYUNCAPITAL official login.",
   "canonicalAccount": "aitoolsyyds@gmail.com",
   "driveRoot": "1OfJ_vlW6GEoK9j30blXNVVksRUf9JR0q",
   "files": [
@@ -1557,16 +1557,137 @@
     "postcheck": "all129 owner reads NOT_FOUND"
   },
   "remoteLocalCleanup": {
-    "stage": "643 verified transfer archives removed; effective WSL roots pending",
+    "stage": "Complete for verified transfer archives, three effective WSL roots, Ubuntu-24.04 registration/VHDX, and both QuantMigration roots",
     "deletedFiles": 643,
     "logicalBytes": 126572894807,
     "stillPresentAfterIndependentCheck": 0,
     "failures": 0,
     "freeBytesAfter": 274590793728,
-    "policyRestored": "CurrentUser Undefined; effective Restricted"
+    "policyRestored": "CurrentUser Undefined; effective Restricted",
+    "effectiveRoots": {
+      "wslProcesses": [],
+      "policy": "Restricted",
+      "hostFree": 239220142080,
+      "utc": "2026-12-23T18:19:10.1283360+11:00",
+      "receipt": {
+        "basis": "accepted r5 full-content proof plus unchanged current size/mtime, independent link check; new paths only obsolete handoff staging",
+        "roots": [
+          {
+            "path": "/home/globenic/quant-migration/restore/project",
+            "absent": true,
+            "utc": "2026-12-23T06:18:33.101658+00:00"
+          },
+          {
+            "path": "/home/globenic/quant-migration/restore/t7",
+            "absent": true,
+            "utc": "2026-12-23T06:19:31.868004+00:00"
+          },
+          {
+            "path": "/home/globenic/quant-migration/restore/inactive33",
+            "absent": true,
+            "utc": "2026-12-23T06:19:33.035256+00:00"
+          }
+        ],
+        "before_free": 582014955520,
+        "started": "2026-12-23T06:18:14.615026+00:00",
+        "after_free": 1016228515840,
+        "finished": true
+      }
+    },
+    "hostCompaction": {
+      "afterFree": 687019909120,
+      "started": "2026-12-23T18:23:45.9549874+11:00",
+      "vhd": {
+        "FullName": "C:\\Users\\hp\\AppData\\Local\\QuantMigration\\Ubuntu2404\\ext4.vhdx",
+        "Length": 12754878464,
+        "Attributes": 32
+      },
+      "exit": 0,
+      "beforeFree": 239173783552,
+      "finished": "2026-12-23T18:24:59.6459980+11:00"
+    },
+    "finalRootRemoval": {
+      "distros": [],
+      "free": 725515898880,
+      "roots": [
+        false,
+        false
+      ],
+      "receipt": {
+        "started": "2026-12-23T07:44:42.489162+00:00",
+        "before_free": 692193218560,
+        "backup_controls": {
+          "id": "13eXXt3SwsSiy3iC179zqjxUHzx47CGYR",
+          "sha256": "15b42433aa6c2a9ecdf0b64bc202c2825d1dc26255bde06dbb5e8fdfa9ecb24a"
+        },
+        "roots": [
+          {
+            "path": "C:\\Users\\hp\\AppData\\Local\\QuantMigration",
+            "absent": true
+          },
+          {
+            "path": "C:\\QuantMigration",
+            "absent": true
+          }
+        ],
+        "unregister_exit": 0,
+        "after_free": 736114782208,
+        "finished": "2026-12-23T07:44:43.854796+00:00",
+        "net_free_gain": 43921563648
+      }
+    }
   },
   "githubOldRepository": {
     "name": "QIANYUNCAPITAL/quant-research-framework",
-    "status": "6 branch tips reported ancestors of canonical main; independent review and deletion pending"
-  }
+    "status": "All six branch tips independently preserved under legacy/QIANYUNCAPITAL/; native delete rejected 403 missing delete_repo; official old-account authentication pending",
+    "legacyRefs": {
+      "source_repository": "QIANYUNCAPITAL/quant-research-framework",
+      "source_repository_id": 1498654865,
+      "canonical_repository": "aitoolsyyds/quant-research-framework",
+      "refs": [
+        {
+          "original": "refs/heads/handoff/mvp-paused-20261222",
+          "canonical_ref": "refs/heads/legacy/QIANYUNCAPITAL/handoff/mvp-paused-20261222",
+          "sha": "7356615bb77058f9e2b57056419e04086f50db3a"
+        },
+        {
+          "original": "refs/heads/main",
+          "canonical_ref": "refs/heads/legacy/QIANYUNCAPITAL/main",
+          "sha": "c8f8880980cbb062d2a9fa82bc81ec14c1be1d77"
+        },
+        {
+          "original": "refs/heads/review/require-delivery-receipts",
+          "canonical_ref": "refs/heads/legacy/QIANYUNCAPITAL/review/require-delivery-receipts",
+          "sha": "6c173d61cd816d6be1b05f61356c0dad31a5df62"
+        },
+        {
+          "original": "refs/heads/review/v31-watch-coverage",
+          "canonical_ref": "refs/heads/legacy/QIANYUNCAPITAL/review/v31-watch-coverage",
+          "sha": "936fc2fbfe6da73c465c3e71a92579acd8a7052d"
+        },
+        {
+          "original": "refs/heads/review/v31-watch-workspace",
+          "canonical_ref": "refs/heads/legacy/QIANYUNCAPITAL/review/v31-watch-workspace",
+          "sha": "505a44d9040841a75d2e1e01131454095aa2c407"
+        },
+        {
+          "original": "refs/heads/review/watch-utf8-limit",
+          "canonical_ref": "refs/heads/legacy/QIANYUNCAPITAL/review/watch-utf8-limit",
+          "sha": "df794f86bd93a6d0fe0d7a4ef4d8dcd41ed3e6ae"
+        }
+      ],
+      "issues": 0,
+      "releases": 0,
+      "wiki_enabled": false,
+      "tags": 0,
+      "status": "6/6 canonical legacy branch refs independently read back with exact original SHA; old repository deletion in progress"
+    }
+  },
+  "finalControlsBackup": {
+    "id": "13eXXt3SwsSiy3iC179zqjxUHzx47CGYR",
+    "bytes": 8347122,
+    "sha256": "15b42433aa6c2a9ecdf0b64bc202c2825d1dc26255bde06dbb5e8fdfa9ecb24a",
+    "owner": "aitoolsyyds@gmail.com"
+  },
+  "updatedUtc": "2026-12-23T07:46:32.922914+00:00"
 }
